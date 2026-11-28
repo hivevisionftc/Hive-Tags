@@ -61,6 +61,15 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
     private Limelight3A limelight;
     private String lastCameraMode = AprilTagConfig.MODE_WEBCAM;
     private int lastPollHzApplied = -1;
+    /** The pipeline slot last sent to the Limelight; MIN_VALUE until one has been sent. */
+    private int lastPipelineApplied = Integer.MIN_VALUE;
+    /** When the pipeline was last sent, so a camera that drifts off it is corrected at most
+     *  once a second rather than with an HTTP call every loop. */
+    private long lastPipelineSwitchNanos;
+    private static final long PIPELINE_RETRY_NANOS = 1_000_000_000L;
+    /** The "Dashboard: http://..." line. Telemetry is cleared after every update, so it is
+     *  repeated each init_loop and loop instead of being printed once in init(). */
+    private String dashboardLine = "";
     private AprilTagDashboardServer server;
     private List<AprilTagDetection> latestDetections = java.util.Collections.emptyList();
 
@@ -104,6 +113,7 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
                 where += "  (port " + AprilTagDashboardServer.PORT + " was taken - on a Control Hub"
                         + " that is OnBot Java)";
             }
+            dashboardLine = where;
             telemetry.addLine(where);
         } catch (IOException e) {
             lastError = "dashboard server failed: " + e;
@@ -118,6 +128,9 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
 
     @Override
     public void init_loop() {
+        if (!dashboardLine.isEmpty()) {
+            telemetry.addLine(dashboardLine);
+        }
         try {
             latestState = buildStateJson();
         } catch (Throwable e) {
@@ -195,11 +208,15 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
         updateStreamRelay();
 
         latestDetections = fetchDetections();
+        keepLimelightPipeline();
         if (frameGrabber != null) {
             frameGrabber.setDetections(latestDetections); // the Live view boxes every tag
         }
         latestState = buildStateJson();
 
+        if (!dashboardLine.isEmpty()) {
+            telemetry.addLine(dashboardLine);
+        }
         telemetry.addData("cam", camStateText());
         telemetry.addData("fps", currentFps());
         telemetry.addData("loop ms", loopMs);
@@ -416,6 +433,7 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
             lastPollHzApplied = config.limelightPollHz;
             limelight.setPollRateHz(lastPollHzApplied);
             limelight.start();
+            lastPipelineApplied = Integer.MIN_VALUE;
             String where = limelight.getConnectionInfo();
             telemetry.addLine("Limelight: " + config.limelightName
                     + (where == null || where.isEmpty() ? "" : " @ " + where));
@@ -434,6 +452,38 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
         if (config.limelightPollHz != lastPollHzApplied) {
             lastPollHzApplied = config.limelightPollHz;
             limelight.setPollRateHz(lastPollHzApplied);
+        }
+    }
+
+    /**
+     * Keeps the Limelight on the pipeline chosen on the dashboard.
+     *
+     * <p>Sent once when the choice changes, and again whenever the camera reports a different
+     * pipeline - a Limelight comes back on its own default slot after a restart, so one switch
+     * at start-up is not enough. Re-sends are limited to one a second; -1 leaves the camera
+     * alone entirely.
+     */
+    private void keepLimelightPipeline() {
+        int want = config.limelightPipeline;
+        if (limelight == null || !config.isLimelight() || want < 0) {
+            return;
+        }
+        long now = System.nanoTime();
+        boolean changed = want != lastPipelineApplied;
+        LLResult r = lastLLResult;
+        boolean drifted = r != null && r.isValid() && r.getPipelineIndex() != want
+                && now - lastPipelineSwitchNanos >= PIPELINE_RETRY_NANOS;
+        if (!changed && !drifted) {
+            return;
+        }
+        lastPipelineApplied = want;
+        lastPipelineSwitchNanos = now;
+        try {
+            if (!limelight.pipelineSwitch(want)) {
+                lastError = "Limelight refused pipeline " + want;
+            }
+        } catch (Exception e) {
+            lastError = describeFailure("pipeline", e);
         }
     }
 

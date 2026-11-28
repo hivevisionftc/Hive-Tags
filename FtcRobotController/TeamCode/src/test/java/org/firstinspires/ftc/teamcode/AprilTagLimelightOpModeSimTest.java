@@ -448,4 +448,53 @@ class AprilTagLimelightOpModeSimTest {
                 "the refusal, with what the file does have, reaches the dashboard: " + lastBody[0]);
         assertTrue(portFree(AprilTagDashboardServer.PORT), "stop() must give 8080 back");
     }
+
+    @Test
+    void theChosenPipelineIsSentToTheCameraAndTheDashboardLinkStaysOnTelemetry() {
+        Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
+                "port " + AprilTagDashboardServer.PORT + " is in use - stop the desktop "
+                        + "dashboard (DesktopSimMain) before running these tests");
+
+        FakeHardwareMap hardwareMap = new FakeHardwareMap();
+        FakeLimelight3A device = registerLimelight(hardwareMap);
+
+        AprilTagConfig start = new AprilTagConfig();
+        start.cameraMode = AprilTagConfig.MODE_LIMELIGHT;
+        start.limelightPipeline = 3;
+        AprilTagDashboardOpMode opMode = new SimOpMode(start);
+
+        OpModeRunResult result = new OpModeRunner(opMode, hardwareMap)
+                .initLoopTicks(2)
+                .activeTicks(6)
+                .run();
+
+        assertEquals(3, device.getPipelineIndex(),
+                "the dashboard's pipeline choice must reach the Limelight");
+
+        java.util.List<java.util.List<String>> sent = result.telemetry().transmissions();
+        assertFalse(sent.isEmpty(), "the Driver Station sees telemetry");
+        java.util.List<String> last = sent.get(sent.size() - 1);
+        assertTrue(last.stream().anyMatch(l -> l.contains("Dashboard: http://")),
+                "the dashboard address must still be on telemetry while the OpMode runs: " + last);
+    }
+
+    @Test
+    void minusOneLeavesTheCameraOnItsOwnPipeline() {
+        Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
+                "port " + AprilTagDashboardServer.PORT + " is in use - stop the desktop "
+                        + "dashboard (DesktopSimMain) before running these tests");
+
+        FakeHardwareMap hardwareMap = new FakeHardwareMap();
+        FakeLimelight3A device = registerLimelight(hardwareMap);
+        int before = device.getPipelineIndex();
+
+        AprilTagConfig start = new AprilTagConfig();
+        start.cameraMode = AprilTagConfig.MODE_LIMELIGHT;
+        AprilTagDashboardOpMode opMode = new SimOpMode(start);
+
+        new OpModeRunner(opMode, hardwareMap).initLoopTicks(2).activeTicks(6).run();
+
+        assertEquals(before, device.getPipelineIndex(),
+                "with no choice made, the OpMode must not switch the camera's pipeline");
+    }
 }

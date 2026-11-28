@@ -251,4 +251,25 @@ class AprilTagConfigTest {
         config.resetToDefaults();
         assertNull(config.tagName(2));
     }
+
+    @Test
+    void limelightPipelineDefaultsToLeaveAloneClampsAndRoundTrips() {
+        AprilTagConfig config = new AprilTagConfig();
+        assertEquals(-1, config.limelightPipeline, "by default the camera's own pipeline is kept");
+
+        config.applyJson("{\"limelightPipeline\":4}");
+        assertEquals(4, config.limelightPipeline);
+        config.applyJson("{\"limelightPipeline\":42}");
+        assertEquals(9, config.limelightPipeline, "a Limelight has slots 0-9");
+        config.applyJson("{\"limelightPipeline\":-7}");
+        assertEquals(-1, config.limelightPipeline);
+
+        config.applyJson("{\"limelightPipeline\":2}");
+        AprilTagConfig copy = new AprilTagConfig();
+        copy.applyJson(config.toJson());
+        assertEquals(2, copy.limelightPipeline, "the choice survives the JSON round trip");
+
+        config.resetToDefaults();
+        assertEquals(-1, config.limelightPipeline);
+    }
 }

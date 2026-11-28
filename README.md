@@ -79,7 +79,7 @@ Print a tag or hold a phone screen with one up to the lens. Detection runs in `w
 | camera | Live view, webcam resolution, exposure, gain, camera name, Driver Station live view |
 | detector | Webcam decimation and pose solver. Hidden in Limelight mode, where the camera owns its own pipeline |
 | targeting | Alliance, roll limit, minimum cluster percent, minimum decision margin |
-| Limelight | Device name, host, poll rate, active pipeline, link to the camera's own page on port 5801, push tag size |
+| Limelight | Device name, host, poll rate, pipeline to keep the camera on (or leave it as set on the camera), active pipeline, link to the camera's own page on port 5801, push tag size |
 | hive | Baseline pitch and tip threshold for the hive-cell check |
 
 The page polls 10 times a second. If a row looks stale, the footer of the page shows the loop time and detection count.

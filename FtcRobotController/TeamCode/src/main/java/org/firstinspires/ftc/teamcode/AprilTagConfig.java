@@ -41,6 +41,9 @@ public class AprilTagConfig {
      *  works - a renamed camera is no longer at limelight.local. Empty means "ask the device",
      *  which is what the SDK itself does. */
     public volatile String limelightHost = "";
+    /** Limelight pipeline slot (0-9) the OpMode should keep the camera on, or -1 to leave the
+     *  camera on whatever pipeline it is already running. */
+    public volatile int limelightPipeline = -1;
     /** JSON object of tag id -> name, e.g. {"1":"R_HIVE"}. Limelight results carry no names,
      *  so this is what gives them (and so the alliance rule) something to read. */
     public volatile String tagNames = "{}";
@@ -91,6 +94,9 @@ public class AprilTagConfig {
             }
             if (o.has("limelightHost")) {
                 limelightHost = sanitizeHost(o.getString("limelightHost"));
+            }
+            if (o.has("limelightPipeline")) {
+                limelightPipeline = clampInt(o.getInt("limelightPipeline"), -1, 9);
             }
             if (o.has("tagNames")) {
                 // The dashboard may send the map as an object or as a pre-encoded string;
@@ -149,6 +155,7 @@ public class AprilTagConfig {
         limelightName = d.limelightName;
         limelightPollHz = d.limelightPollHz;
         limelightHost = d.limelightHost;
+        limelightPipeline = d.limelightPipeline;
         tagNames = d.tagNames;
         tagNameCache = null;
         pushTagSize = false;
@@ -178,6 +185,7 @@ public class AprilTagConfig {
         field(sb, "limelightName", limelightName).append(',');
         field(sb, "limelightPollHz", (double) limelightPollHz).append(',');
         field(sb, "limelightHost", limelightHost).append(',');
+        field(sb, "limelightPipeline", (double) limelightPipeline).append(',');
         sb.append("\"tagNames\":").append(isJsonObject(tagNames) ? tagNames : "{}").append(',');
         field(sb, "resolution", (double) resolution).append(',');
         field(sb, "decimation", decimation, 1).append(',');
