@@ -12,7 +12,7 @@
 **Use this repository.** Clone it, open the `FtcRobotController/` folder in Android Studio, let Gradle sync, then build and deploy to the Robot Controller as usual.
 
 ```
-git clone https://github.com/sidhuharjas/HvTagsTest.git
+git clone https://github.com/hivevisionftc/Hive-Tags.git
 ```
 
 **Add it to an existing robot project.** Copy these seven files from `FtcRobotController/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/` into your own `TeamCode` package. They depend only on the FTC SDK.

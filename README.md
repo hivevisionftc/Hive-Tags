@@ -57,11 +57,11 @@ Every setting is on the [dashboard](docs/dashboard.md), including [targeting](do
 
 Hive Tags was led and built by **[Harjas Sidhu](https://github.com/sidhuharjas)**, the founder and lead developer of Hive Vision. **[Vatsal Parwani](https://github.com/Vatsal-parwani)** (27883, Wilsobotics) refined the Limelight support. **[Luis Felipe](https://github.com/lipecm)** (26456) refined the webcam support and tested it.
 
-Thanks to the people who tested it: Luis Felipe (26456), Vatsal Parwani (27883) and Davi Helano, who also helped shape the first design. The OpMode tests run on [SimLoop](https://github.com/Horizon-36596/simloop) by Horizon 36596.
+Thanks to the people who tested it: Luis Felipe (26456), Vatsal Parwani (27883) and Davi Helano, who also helped shape the first design. Thanks to Suchit for the initial planning and ideas. The OpMode tests run on [SimLoop](https://github.com/Horizon-36596/simloop) by Horizon 36596.
 
 ## Community
 
-Join the [Discord](https://discord.gg/jfj54TUmPT) to share robot tests and setup questions. Bugs and suggestions can go in a [GitHub issue](https://github.com/sidhuharjas/HvTagsTest/issues). Hive Tags is part of [Hive Vision](https://github.com/hivevisionftc/Hive-Vision), where the community and the neural network detector live. For code, see [development](docs/development.md).
+Join the [Discord](https://discord.gg/jfj54TUmPT) to share robot tests and setup questions. Bugs and suggestions can go in a [GitHub issue](https://github.com/hivevisionftc/Hive-Tags/issues). Hive Tags is part of [Hive Vision](https://github.com/hivevisionftc/Hive-Vision), where the community and the neural network detector live. For code, see [development](docs/development.md).
 
 ## License
 
