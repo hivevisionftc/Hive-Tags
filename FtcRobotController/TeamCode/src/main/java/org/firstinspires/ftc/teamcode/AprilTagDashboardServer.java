@@ -20,17 +20,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Tiny localhost dashboard server that runs ON the Robot Controller / Control Hub.
+ * Dashboard HTTP server. It uses plain sockets instead of com.sun.net.httpserver so the same
+ * class compiles on the Android FTC runtime and on a desktop JVM for the unit tests.
  *
- *   GET  /              the tuning page (embedded, no internet needed)
- *   GET  /api/state     JSON snapshot of camera + detections + config
- *   POST /api/config    JSON with the tunables that changed; applied on the OpMode loop
- *
- * From the pit laptop:  http://<robot-ip>:8080
- * Or over USB:          adb reverse tcp:8080 tcp:8080  then  http://localhost:8080
- *
- * Implemented on plain sockets (not com.sun.net.httpserver) so the same class
- * compiles and runs on the Android FTC runtime, the desktop simulator, and the JVM.
+ *   GET  /              the tuning page, embedded so it works without internet
+ *   GET  /api/state     JSON snapshot of camera, detections and config
+ *   GET  /stream.mjpg   live camera view
+ *   POST /api/config    JSON of the settings that changed, applied on the OpMode loop
  */
 public class AprilTagDashboardServer {
 
@@ -38,13 +34,13 @@ public class AprilTagDashboardServer {
         /** Latest state JSON, built on the OpMode loop thread. */
         String snapshotJson();
 
-        /** Partial config JSON from the dashboard; must be thread-safe. */
+        /** Partial config JSON from the dashboard. Implementations must be thread-safe. */
         void applyConfig(String jsonBody);
     }
 
     public static final int PORT = 8080;
-    /** Where the dashboard moves when {@link #PORT} is taken - on a Control Hub it always is:
-     *  the Robot Controller app serves OnBot Java and Blocks on 192.168.43.1:8080. */
+    /** Used when {@link #PORT} is taken, which is always the case on a Control Hub: the Robot
+     *  Controller app serves OnBot Java on 8080. 8081 is skipped and left unused. */
     private static final int[] ALT_PORTS = {8082, 8083, 8084, 8085, 8086, 8087, 8088, 8089};
 
     private final Backend backend;
@@ -53,24 +49,22 @@ public class AprilTagDashboardServer {
     private final ExecutorService pool;
     private volatile boolean running = true;
 
-    /** Newest webcam frame as JPEG, published by the OpMode's frame grabber. */
     private volatile byte[] latestJpeg;
     private volatile long latestJpegSeq;
     private volatile long latestJpegAtMs;
-    /** Guards the frame above and wakes a waiting viewer the instant a new one is published,
-     *  so a frame goes out when the camera makes it instead of on the next poll tick. */
+    /** Guards the frame and wakes waiting viewers as soon as a new one is published. */
     private final Object frameLock = new Object();
-    /** Last time the page asked for video; keeps the first frame coming after a 503 retry. */
+    /** Last time the page asked for video. Keeps frames flowing after a 503 retry. */
     private volatile long lastStreamRequestMs;
-    /** Each viewer holds a thread and a socket, so cap them. */
+    /** Each viewer holds a thread and a socket, so the count is capped. */
     private final java.util.concurrent.atomic.AtomicInteger streamViewers =
             new java.util.concurrent.atomic.AtomicInteger();
     private static final int MAX_STREAM_VIEWERS = 4;
 
-    /** An upstream MJPEG feed to republish as this server's live view, or "" for none: the
-     *  Limelight serves its own video on :5802, and the page still asks this port for it. */
+    /** An upstream MJPEG feed to republish as this server's live view, or "" for none. The
+     *  Limelight serves its own video on port 5802, and the page still asks this port for it. */
     private volatile String relayUrl = "";
-    /** Bumped on every {@link #relayUrl} change, so the relay drops the source it was left on. */
+    /** Incremented whenever {@link #relayUrl} changes, so the relay drops the source it was on. */
     private volatile int relayGeneration;
     /** The open upstream connection, so a source change can abandon it instead of waiting. */
     private volatile HttpURLConnection relayConnection;
@@ -106,7 +100,7 @@ public class AprilTagDashboardServer {
                 relayLoop();
             }
         }, "dashboard-relay");
-        relay.setDaemon(true); // a stopped OpMode must not keep the JVM alive
+        relay.setDaemon(true); // so a stopped OpMode does not keep the JVM alive
         relay.start();
     }
 
@@ -116,11 +110,9 @@ public class AprilTagDashboardServer {
     }
 
     /**
-     * True while a browser is watching, so encoding can be skipped otherwise.
-     *
-     * <p>A viewer only exists after the first frame, so a recent request counts too: without
-     * that, the page's 503 retry would never be answered - nothing would ever encode the frame
-     * that turns the retry into a stream.
+     * True while a browser is watching, so encoding can be skipped otherwise. A recent request
+     * counts too: a viewer only exists after the first frame, and without this the page's 503
+     * retry would never be answered.
      */
     public boolean wantsFrames() {
         return streamViewers.get() > 0
@@ -128,8 +120,8 @@ public class AprilTagDashboardServer {
     }
 
     /**
-     * Publishes the newest webcam frame for {@code GET /stream.mjpg}. Called from the camera
-     * thread, once per encoded frame, only while {@link #wantsFrames()} says a page is watching.
+     * Called from the camera thread once per encoded frame, only while {@link #wantsFrames()} is
+     * true.
      */
     public void publishFrame(byte[] jpeg) {
         if (jpeg == null || jpeg.length == 0) {
@@ -144,13 +136,10 @@ public class AprilTagDashboardServer {
     }
 
     /**
-     * Points the live view at a camera that streams for itself - the Limelight's MJPEG feed on
-     * {@code http://<limelight>:5802/}. The browser keeps asking this port for
-     * {@code /stream.mjpg}, so the video arrives over the robot's wifi and through
-     * {@code adb reverse} alike, exactly as the webcam's does. {@code ""} turns it off.
-     *
-     * <p>The feed is only opened while a page is watching ({@link #wantsFrames()}), so an idle
-     * dashboard costs the camera no bandwidth.
+     * Points the live view at a camera that streams on its own, such as the Limelight's feed on
+     * port 5802. The browser keeps asking this server for {@code /stream.mjpg}, so it works over
+     * wifi and {@code adb reverse} like the webcam does. The feed is only opened while a page is
+     * watching. {@code ""} turns it off.
      */
     public void setRelayUrl(String url) {
         String next = url == null ? "" : url.trim();
@@ -165,7 +154,6 @@ public class AprilTagDashboardServer {
         }
     }
 
-    /** Connects to {@link #relayUrl} and republishes every frame it carries, retrying forever. */
     private void relayLoop() {
         while (running) {
             String url = relayUrl;
@@ -199,7 +187,7 @@ public class AprilTagDashboardServer {
                     }
                 }
             } catch (Exception ignored) {
-                // Camera off, unplugged or still booting: the retry below is the whole answer.
+                // Camera off, unplugged or still booting. The retry below handles it.
             } finally {
                 relayConnection = null;
                 if (conn != null) {
@@ -212,7 +200,7 @@ public class AprilTagDashboardServer {
         }
     }
 
-    /** {@return false once the dashboard is closing, so the relay can stop waiting}. */
+    /** False once the dashboard is closing, so the relay can stop waiting. */
     private boolean pause(long ms) {
         try {
             Thread.sleep(ms);
@@ -224,11 +212,9 @@ public class AprilTagDashboardServer {
     }
 
     /**
-     * One JPEG out of a multipart MJPEG response: the part's headers, then its bytes.
-     *
-     * <p>The Limelight labels every part with a Content-Length, which is read exactly. A feed
-     * that does not is framed on the JPEG's own markers instead. {@code null} means the feed
-     * ended, which the relay treats as a reason to reconnect.
+     * One JPEG from a multipart MJPEG response. The Limelight sends a Content-Length with every
+     * part, which is read exactly; feeds without one are framed on the JPEG's own start and end
+     * markers. Null means the feed ended and the relay reconnects.
      */
     private static byte[] readMjpegFrame(InputStream in) throws IOException {
         int length = -1;
@@ -291,8 +277,6 @@ public class AprilTagDashboardServer {
         return null;
     }
 
-    /** Binds the first free port, so a Control Hub - where the RC app already owns 8080 - still
-     *  gets a dashboard, just at 8082 or later. */
     private static ServerSocket bind() throws IOException {
         IOException last = null;
         for (int i = -1; i < ALT_PORTS.length; i++) {
@@ -375,18 +359,15 @@ public class AprilTagDashboardServer {
             out.write(bytes);
             out.flush();
         } catch (Exception ignored) {
-            // one bad client must not kill the server
+            // A failed client connection should not stop the server.
         }
     }
 
     /**
-     * The webcam as MJPEG, from the dashboard's own port: the page can be opened over wifi or
-     * through {@code adb reverse}, and the video comes from the same place as the JSON.
-     *
-     * <p>503 means no frame yet (the camera is still starting), so the page retries; once frames
-     * flow this connection stays open and each new JPEG replaces the last. A browser that goes
-     * away shows up as an IOException on write, and a camera that stops for 5 s closes the
-     * stream so the page reconnects when it comes back.
+     * The webcam as MJPEG from the dashboard's own port, so the page works over wifi or {@code adb
+     * reverse}. A 503 means no frame yet and the page retries. Once frames flow the connection
+     * stays open; if the camera stops for 5 s the stream is closed and the page reconnects when it
+     * returns.
      */
     private void serveStream(OutputStream out) throws IOException {
         lastStreamRequestMs = System.currentTimeMillis();
@@ -525,9 +506,8 @@ public class AprilTagDashboardServer {
             "var c=document.getElementById('honeycomb-canvas');",
             "if(!c&&window.initHoneycomb)window.initHoneycomb();};})();</script>",
             "<style>",
-            /* Graphite dark: a neutral surface with hairline borders and real elevation
-               shadows, so cards read as panels instead of glowing fog on a black void.
-               Dark is the default, matching the docs; the header button switches themes. */
+            /* Dark theme: a neutral surface with hairline borders and elevation shadows, so cards
+               read as panels. Dark is the default; the header button switches themes. */
             ":root[data-theme=dark]{--bg:#0e1014;--bg-image:linear-gradient(180deg,#16191f 0%,#121419 42%,#0d0f13 100%);",
             "--surface:rgba(23,26,32,.82);--field:#1a1d24;--bg-soft:rgba(255,255,255,.05);--bg-soft2:rgba(255,255,255,.09);",
             "--fg:#e7e9ee;--dim:#9aa2ae;--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.16);",
@@ -541,7 +521,7 @@ public class AprilTagDashboardServer {
             "--ok:#0f7a3d;--ok-soft:rgba(15,122,61,.09);--on-ok:#ffffff;--bad:#12141a;--bad-soft:rgba(17,24,39,.07);",
             "--glow:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(16,24,40,.05);",
             "--glow-hi:0 2px 4px rgba(16,24,40,.06),0 14px 32px rgba(16,24,40,.08)}",
-            // Native chrome - the <select> popup, scrollbars, checkboxes - follows the theme too.
+            // Native controls (select popup, scrollbars, checkboxes) follow the theme too.
             ":root[data-theme=dark]{color-scheme:dark}",
             ":root[data-theme=light]{color-scheme:light}",
             "*{box-sizing:border-box}",
@@ -570,8 +550,8 @@ public class AprilTagDashboardServer {
             "font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}",
             "input[type=range]{width:158px;accent-color:currentColor}",
             "select,input[type=text]{background:var(--field);color:var(--fg);border:1px solid var(--line-strong);border-radius:8px;padding:5px 8px;font:inherit}",
-            // The popup a <select> opens is drawn by the OS, not by the page: it takes the
-            // option colours, so without these the source names came out white on white.
+            // The popup a <select> opens is drawn by the OS and takes the option colours, so they are
+            // set explicitly. Otherwise the source names render white on white.
             "select option{background:var(--field);color:var(--fg)}",
             "input[type=checkbox]{accent-color:currentColor}",
             ".seg{display:flex;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;background:var(--bg-soft)}",
@@ -636,7 +616,7 @@ public class AprilTagDashboardServer {
             "<span class=\"chip\">cam <b id=\"cam\">-</b></span>",
             "<button id=\"themeBtn\" onclick=\"toggleTheme()\">light mode</button>",
             "</header><main><div>",
-            // Only shown when a loop threw: the OpMode keeps running, so the reason matters.
+            // Only shown after a loop error. The OpMode keeps running, so the message is surfaced here.
             "<div class=\"card\" id=\"errCard\" hidden><h2>OpMode error</h2>",
             "<div id=\"err\">-</div>",
             "<div class=\"hint\">The OpMode is still running - this is what the last loop hit.</div></div>",
@@ -689,7 +669,7 @@ public class AprilTagDashboardServer {
             "<div class=\"hint\">exposure, LED and the tag family live in the Limelight's own "
             + "pipeline - configure them there; this page keeps the robot-side rules.</div>",
             "</div>",
-            // Shared by both sources: the webcam ranges with it, the Limelight push sends it.
+            // Used by both sources: the webcam ranges with it, and the Limelight push sends it.
             "<div class=\"row\"><label>tag size <span class=\"val\" id=\"tsVal\">5.00</span> in</label>",
             "<input type=\"range\" id=\"tagSizeIn\" min=\"0.5\" max=\"24\" step=\"0.1\" value=\"5\"></div>",
             "<div class=\"row\"><label>exact tag size (in)</label>"
@@ -746,9 +726,8 @@ public class AprilTagDashboardServer {
             "const post=p=>fetch('/api/config',{method:'POST',body:JSON.stringify(p)}).catch(()=>{});",
             "const fmt=(v,d=1)=>v==null?'-':Number(v).toFixed(d);",
             "const esc=s=>String(s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));",
-            // The video comes from the same server as this page: /stream.mjpg on the robot,
-            // the Python preview on the desktop sim. Only touch src when the URL changes, or
-            // the MJPEG connection would restart on every poll.
+            // The video comes from the same server as this page, at /stream.mjpg. Only set src when
+            // the URL changes, or the MJPEG connection would restart on every poll.
             "let streamUrl=null,streamRetry=null;",
             "function setStream(url){const img=$('camStream'),off=$('camStreamOff');",
             " if(url===streamUrl)return;streamUrl=url;",
@@ -772,7 +751,7 @@ public class AprilTagDashboardServer {
             "wireRange('hiveBaselinePitchDeg','hiveBaselinePitchDeg','hbVal',1);",
             "wireRange('hiveTippedThresholdDeg','hiveTippedThresholdDeg','htVal',1);",
             "wireRange('tagSizeIn','tagSizeIn','tsVal',2);",
-            // Typed size, for a tag the 0.1 in slider steps cannot hit (e.g. 3.15 in = 80 mm).
+            // Typed size, for tags the 0.1 in slider step cannot hit (e.g. 3.15 in = 80 mm).
             "$('tagSizeNum').addEventListener('change',()=>{const v=parseFloat($('tagSizeNum').value);",
             " if(!(v>=0.5&&v<=24))return;$('tsVal').textContent=fmt(v,2);post({tagSizeIn:v});});",
             "wireRange('fovDeg','fovDeg','fovVal',0);",
@@ -784,9 +763,9 @@ public class AprilTagDashboardServer {
             "$('gainOn').addEventListener('change',()=>{post({gain:$('gainOn').checked?parseInt($('gain').value):-1});});",
             "$('resolution').addEventListener('change',()=>post({resolution:parseInt($('resolution').value)}));",
             "$('cameraName').addEventListener('change',()=>post({cameraName:$('cameraName').value}));",
-            // The Limelight's own address (172.29.x.x) only exists on the robot's USB link, so a
-            // laptop cannot open it. Link to the robot this page came from, on :5801, unless a
-            // host was typed. (The old link also put the port in the path: http://ip/5801/.)
+            // The Limelight's own address (172.29.x.x) only exists on the robot's USB link, so a laptop
+            // cannot open it. Link to the robot this page came from, on port 5801, unless a host was
+            // typed.
             "function llHref(ip){const h=(window.__llHost||'').trim();",
             " if(h)return 'http://'+h+':5801/';",
             " if(ip&&ip!=='sim'&&location.hostname)return 'http://'+location.hostname+':5801/';",
@@ -879,11 +858,10 @@ public class AprilTagDashboardServer {
             "  :'<tr><td colspan=\"4\" style=\"text-align:center;color:var(--dim);padding:24px\">No AprilTags in view</td></tr>';",
             " $('raw').value=JSON.stringify(s);}",
             "$('themeBtn').textContent=document.documentElement.getAttribute('data-theme')==='dark'?'light mode':'dark mode';",
-            // Dark mode gets a hivedepth scene: a baked honeycomb lattice that falls away
-            // from a light at the top, a slow sheen travelling across it, a few cells that
-            // breathe, dust drifting up, and a light that reveals the cells under the cursor.
-            // The lattice is painted once into an offscreen canvas, so each frame is one blit
-            // plus a handful of gradients - a laptop keeps it at 60 fps with room to spare.
+            // Dark theme background: a honeycomb lattice that fades with distance from a light at the
+            // top, with a slow sheen, a few pulsing cells, drifting dust and a highlight under the
+            // cursor. The lattice is drawn once to an offscreen canvas, so each frame is one blit plus
+            // a few gradients.
             "function initHoneycomb(){",
             " if(document.getElementById('honeycomb-canvas'))return;",
             " var cv=document.createElement('canvas');cv.id='honeycomb-canvas';document.body.prepend(cv);",
@@ -892,8 +870,8 @@ public class AprilTagDashboardServer {
             " var W=0,H=0,mx=-9999,my=-9999,hasMouse=false,dust=[],lit=[],built=false;",
             " var calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;",
             " function isDark(){return document.documentElement.getAttribute('data-theme')==='dark';}",
-            // Rounded corners and a hairline gap between cells: shared edges are no longer
-            // stroked twice, which is what made the lattice look muddy and aliased.
+            // Rounded corners and a hairline gap between cells, so shared edges are not stroked twice
+            // (which made the lattice look blurry).
             " function hexPath(g,x,y,r,cr){var p=[],i,a;for(i=0;i<6;i++){a=Math.PI/3*i-Math.PI/6;",
             "  p.push([x+r*Math.cos(a),y+r*Math.sin(a)]);}",
             "  g.beginPath();g.moveTo((p[5][0]+p[0][0])/2,(p[5][1]+p[0][1])/2);",
@@ -907,8 +885,8 @@ public class AprilTagDashboardServer {
             "  wash.addColorStop(0,'rgba(255,255,255,0.040)');wash.addColorStop(0.42,'rgba(255,255,255,0.010)');wash.addColorStop(1,'rgba(255,255,255,0)');",
             "  b.fillStyle=wash;b.fillRect(0,0,w,h);",
             "  var cols=Math.ceil(w/HW)+3,rows=Math.ceil(h/VD)+3;",
-            // One gradient for every edge, so the lattice is lit by a single light source
-            // instead of each cell carrying its own alpha and banding against its neighbour.
+            // One gradient for every edge, so the lattice has a single light source instead of each
+            // cell carrying its own alpha and banding against its neighbours.
             "  var edge=b.createLinearGradient(0,0,w*0.25,h);",
             "  edge.addColorStop(0,'rgba(255,255,255,0.095)');edge.addColorStop(0.5,'rgba(255,255,255,0.048)');",
             "  edge.addColorStop(1,'rgba(255,255,255,0.026)');",
@@ -961,7 +939,7 @@ public class AprilTagDashboardServer {
             "  rt=setTimeout(function(){rt=null;build();},160);});",
             " build();requestAnimationFrame(frame);}",
             "initHoneycomb();",
-            // 10 Hz: the page is a readout of the loop, so it should not be the slowest part.
+            // 10 Hz. The page only reads the loop's state, so it should not be the bottleneck.
             "setInterval(poll,100);poll();",
             "</script></body></html>"
     });

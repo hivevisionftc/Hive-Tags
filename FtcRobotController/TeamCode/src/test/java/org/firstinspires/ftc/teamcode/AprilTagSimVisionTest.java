@@ -25,17 +25,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Cross-check against SimLoop's ground truth.
+ * Cross-checks the geometry against SimLoop's simulated tag camera. {@link AprilTagTargetingTest}
+ * builds detections by hand, which proves the rules but not that the numbers feeding them mean
+ * anything. Here a SimLoop sighting is reshaped into the SDK detection the OpMode receives,
+ * range, bearing and elevation are compared with the geometry, and the targeting rules run on it.
  *
- * <p>{@link AprilTagTargetingTest} builds detections by hand, which proves the rules but not
- * that the numbers feeding them mean anything. Here the geometry comes from SimLoop's
- * simulated tag camera - an independent implementation of where a tag really is - and the
- * sighting is turned into the SDK detection shape the OpMode receives. Range, bearing and
- * elevation are then checked against the geometry, and the targeting rules are driven with
- * the result.
- *
- * <p>SimLoop ships no field and no tag layout: the numbers below are invented, exactly as its
- * documentation asks, and are only used as a place to stand the camera.
+ * <p>SimLoop ships no field or tag layout, so the coordinates are invented and only give the
+ * camera somewhere to stand.
  */
 class AprilTagSimVisionTest {
 
@@ -88,7 +84,7 @@ class AprilTagSimVisionTest {
         assertEquals(1, sighting.getId());
 
         assertEquals(expectedRange(70.0, 30.0, 6.0), sighting.getRangeInches(), 0.05,
-                "the simulator's range must agree with the distance it was given");
+                "SimLoop's range must agree with the distance it was given");
         assertEquals(Math.toDegrees(Math.atan2(30.0, 64.0)), Math.abs(sighting.getTxDegrees()),
                 0.05, "bearing is the horizontal angle off the camera axis");
         assertEquals(Math.toDegrees(Math.atan2(4.0, 64.0)), Math.abs(sighting.getTyDegrees()),
@@ -114,7 +110,7 @@ class AprilTagSimVisionTest {
                 Collections.singletonList(detection), config);
         assertSame(detection, best);
         assertEquals(sighting.getRangeInches(), best.ftcPose.range, 1e-6,
-                "the range the dashboard shows must be the range the simulator measured");
+                "the range the dashboard shows must be the range SimLoop measured");
         assertEquals(sighting.getTxDegrees(), best.ftcPose.bearing, 1e-6);
     }
 

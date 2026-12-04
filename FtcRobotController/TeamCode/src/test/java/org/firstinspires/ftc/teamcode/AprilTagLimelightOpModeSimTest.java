@@ -33,20 +33,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The shipping OpMode on the Limelight source, driven through SimLoop.
+ * The shipping OpMode on the Limelight source, driven through SimLoop. {@link FakeLimelight3A}
+ * is registered under the configured name, so {@code init()} takes the Limelight branch: no
+ * VisionPortal, no OpenCV, just {@code getLatestResult()} each loop converted by
+ * {@link LimelightBridge}. Covers starting on the Limelight and switching to it from the
+ * dashboard mid-run, since both go through {@code switchSource()} on the loop thread.
  *
- * <p>{@link FakeLimelight3A} is registered in the hardware map under the name the config asks
- * for, so {@code init()} takes the branch a robot with a Limelight takes: no VisionPortal, no
- * OpenCV, just {@code getLatestResult()} every loop and {@link LimelightBridge} turning it into
- * the same detection list the webcam path produces. Two runs are covered - starting on the
- * Limelight, and flipping the dashboard's source selector while the OpMode is already running -
- * because both go through the same {@code switchSource()} on the loop thread.
- *
- * <p>The geometry is the one {@link LimelightBridgeTest} checks in isolation: two tags ahead of
- * a camera at (6, 0, 10). Only the seam that matters is overridden here: {@code createConfig()}
- * picks the starting source (a test cannot POST before init exists), {@code createProcessor()}
- * and {@code rebuildPortal()} stay stubbed because the webcam half cannot run on a plain JVM -
- * which is exactly the half the Limelight branch must not touch.
+ * <p>Geometry matches {@link LimelightBridgeTest}: two tags ahead of a camera at (6, 0, 10).
+ * {@code createConfig()} picks the starting source because a test cannot POST before init
+ * exists. The processor and portal stay stubbed because the webcam half cannot run on a plain
+ * JVM.
  */
 class AprilTagLimelightOpModeSimTest {
 
@@ -120,8 +116,8 @@ class AprilTagLimelightOpModeSimTest {
 
     /**
      * The same run with the two Limelight REST calls answered in-process: the pipeline file the
-     * button reads, and the upload it makes afterwards. The device itself stays
-     * {@link FakeLimelight3A}, so the status - slot and pipeline type - is still its own.
+     * button reads and the upload it makes. The device itself stays {@link FakeLimelight3A}, so
+     * its status is still its own.
      */
     private static final class SyncOpMode extends SimOpMode {
         volatile String uploadedJson;
@@ -226,8 +222,7 @@ class AprilTagLimelightOpModeSimTest {
     @Test
     void initTakesTheLimelightBranchAndTheLoopReadsItsResult() {
         Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
-                "port " + AprilTagDashboardServer.PORT + " is in use - stop the desktop "
-                        + "dashboard (DesktopSimMain) before running these tests");
+                "port " + AprilTagDashboardServer.PORT + " is in use - stop whatever holds it before running these tests");
 
         FakeHardwareMap hardwareMap = new FakeHardwareMap();
         registerLimelight(hardwareMap);
@@ -280,8 +275,7 @@ class AprilTagLimelightOpModeSimTest {
     @Test
     void theDashboardSwitchesSourceLiveWhileTheOpModeRuns() {
         Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
-                "port " + AprilTagDashboardServer.PORT + " is in use - stop the desktop "
-                        + "dashboard (DesktopSimMain) before running these tests");
+                "port " + AprilTagDashboardServer.PORT + " is in use - stop whatever holds it before running these tests");
 
         FakeHardwareMap hardwareMap = new FakeHardwareMap();
         registerLimelight(hardwareMap);
@@ -338,18 +332,14 @@ class AprilTagLimelightOpModeSimTest {
     }
 
     /**
-     * The whole "push tag size" round trip: a dashboard POST, the loop thread reading the
-     * device's pipeline file, the patch, the upload, and the sentence that comes back.
-     *
-     * <p>The pipeline file is the shape the button has to survive - a millimetre tag size beside
-     * settings that must not move - and the upload is captured, so what reaches the camera is
-     * checked key by key rather than trusted.
+     * The whole "push tag size" round trip: dashboard POST, the loop thread reading the pipeline
+     * file, the patch, the upload and the reply. The upload is captured and checked key by key,
+     * so settings that must not move are verified rather than assumed.
      */
     @Test
     void thePushButtonReadsPatchesAndUploadsTheLimelightsOwnPipeline() throws Exception {
         Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
-                "port " + AprilTagDashboardServer.PORT + " is in use - stop the desktop "
-                        + "dashboard (DesktopSimMain) before running these tests");
+                "port " + AprilTagDashboardServer.PORT + " is in use - stop whatever holds it before running these tests");
 
         FakeHardwareMap hardwareMap = new FakeHardwareMap();
         registerLimelight(hardwareMap);
@@ -412,8 +402,7 @@ class AprilTagLimelightOpModeSimTest {
     @Test
     void aPipelineItCannotUnderstandIsRefusedAndNothingIsUploaded() {
         Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
-                "port " + AprilTagDashboardServer.PORT + " is in use - stop the desktop "
-                        + "dashboard (DesktopSimMain) before running these tests");
+                "port " + AprilTagDashboardServer.PORT + " is in use - stop whatever holds it before running these tests");
 
         FakeHardwareMap hardwareMap = new FakeHardwareMap();
         registerLimelight(hardwareMap);
@@ -452,8 +441,7 @@ class AprilTagLimelightOpModeSimTest {
     @Test
     void theChosenPipelineIsSentToTheCameraAndTheDashboardLinkStaysOnTelemetry() {
         Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
-                "port " + AprilTagDashboardServer.PORT + " is in use - stop the desktop "
-                        + "dashboard (DesktopSimMain) before running these tests");
+                "port " + AprilTagDashboardServer.PORT + " is in use - stop whatever holds it before running these tests");
 
         FakeHardwareMap hardwareMap = new FakeHardwareMap();
         FakeLimelight3A device = registerLimelight(hardwareMap);
@@ -481,8 +469,7 @@ class AprilTagLimelightOpModeSimTest {
     @Test
     void minusOneLeavesTheCameraOnItsOwnPipeline() {
         Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
-                "port " + AprilTagDashboardServer.PORT + " is in use - stop the desktop "
-                        + "dashboard (DesktopSimMain) before running these tests");
+                "port " + AprilTagDashboardServer.PORT + " is in use - stop whatever holds it before running these tests");
 
         FakeHardwareMap hardwareMap = new FakeHardwareMap();
         FakeLimelight3A device = registerLimelight(hardwareMap);

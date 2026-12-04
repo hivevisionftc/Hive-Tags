@@ -16,14 +16,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Minimal webcam AprilTag check - no dashboard, just telemetry. Use this first to confirm
- * the camera streams and tags are detectable, then switch to AprilTagDashboardOpMode.
+ * Telemetry-only webcam check, without the dashboard. Run it first to confirm the camera streams
+ * and tags are detected. Prints both SDK 12 detection kinds, singles and clusters.
  *
- * Shows both SDK 12 detection kinds: AprilTagSingleDetection (standalone tags) and
- * AprilTagClusterDetection (one detection per cluster, no matter how many member tags are
- * visible). Cluster detections always have metadata; single detections may not.
- *
- * Requires FTC SDK 12.0+.
+ * <p>Requires FTC SDK 12.0 or newer.
  */
 @TeleOp(name = "AprilTag Telemetry (Webcam)", group = "Vision")
 public class AprilTagTelemetryOpMode extends OpMode {
@@ -54,8 +50,7 @@ public class AprilTagTelemetryOpMode extends OpMode {
         try {
             loopOnce();
         } catch (Throwable e) {
-            // Same rule as the dashboard OpMode: a detection that cannot be read must not end
-            // the run, and the reason has to reach the Driver Station.
+            // A failed read should not end the run. Report it on the Driver Station.
             telemetry.addLine("loop failed - " + e);
         }
     }
@@ -85,8 +80,7 @@ public class AprilTagTelemetryOpMode extends OpMode {
                 }
             }
 
-            // Pose is on the shared superclass, so it reads the same either way - and it can be
-            // null when the SDK could not solve it, which must not take the OpMode down.
+            // ftcPose is null when the SDK could not solve a pose.
             if (detection.ftcPose == null) {
                 telemetry.addLine("no pose for this tag (poseless detection)");
                 continue;

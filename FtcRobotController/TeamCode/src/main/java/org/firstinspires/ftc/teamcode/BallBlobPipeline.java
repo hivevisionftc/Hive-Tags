@@ -18,15 +18,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Shared plumbing for a colour-blob ball detector.
+ * Shared plumbing for a colour-blob ball detector. A subclass only says which colour bands to
+ * look for: {@link #findBlobs} receives a plain RGB copy of each frame and appends the balls it
+ * finds. This class handles the RGBA-to-RGB conversion, the newest-result list the OpMode reads,
+ * and the boxes drawn on the Driver Station preview.
  *
- * <p>A subclass only says which colour bands to look for: {@link #findBlobs} gets a plain RGB
- * copy of each camera frame and appends the balls it finds. This class owns everything around
- * that - the RGBA-to-RGB conversion, the newest-result list the OpMode reads, and the boxes drawn
- * on the Driver Station preview.
- *
- * <p>It is a {@link VisionProcessor}, so it is added to a {@code VisionPortal.Builder} exactly
- * like an AprilTag processor, and it can run beside one.
+ * <p>It is a {@link VisionProcessor}, so it is added to the portal like an AprilTag processor
+ * and can run beside one.
  */
 public abstract class BallBlobPipeline implements VisionProcessor {
 
@@ -48,12 +46,11 @@ public abstract class BallBlobPipeline implements VisionProcessor {
         textPaint.setTextSize(24f);
     }
 
-    /** {@return the blobs from the newest frame, largest first; never null}. */
+    /** Blobs from the newest frame, largest first. Never null. */
     public List<BallBlob> getBalls() {
         return balls;
     }
 
-    /** {@return the newest blobs of one colour, largest first; never null}. */
     public List<BallBlob> getBalls(BallColor color) {
         List<BallBlob> matches = new ArrayList<>();
         for (BallBlob ball : balls) {
@@ -64,7 +61,6 @@ public abstract class BallBlobPipeline implements VisionProcessor {
         return matches;
     }
 
-    /** {@return why the last frame could not be processed, or "" when processing works}. */
     public String error() {
         return lastError;
     }
@@ -92,29 +88,25 @@ public abstract class BallBlobPipeline implements VisionProcessor {
             balls = Collections.unmodifiableList(found);
             lastError = "";
         } catch (Throwable e) {
-            // A vision fault must never end the match; the page just shows the last good list.
+            // Keep the last good list on a vision fault rather than ending the run.
             lastError = "vision: " + e;
         }
         return null;
     }
 
     /**
-     * Finds the balls in one RGB frame, appending them to {@code out}.
-     *
-     * <p>Called on the camera thread. {@code input} is reused between frames and is 3-channel
-     * RGB, so it can go straight into {@code Imgproc.COLOR_RGB2HSV}. Do not keep the Mat.
+     * Finds the balls in one RGB frame. Called on the camera thread; {@code input} is reused between
+     * frames, so do not keep the Mat.
      */
     protected abstract void findBlobs(Mat input, List<BallBlob> out);
 
     /**
-     * Turns a single-channel mask into blobs, keeping only those inside the given limits.
+     * Turns a single-channel mask into blobs within the given limits. Fill is a fraction of the
+     * bounding box (0..1) and aspect is width/height, so a range like 0.6..1.6 tolerates a ball
+     * turning as it rolls.
      *
-     * <p>{@code minFill}/{@code maxFill} are fractions of the bounding box (0..1), and
-     * {@code minAspect}/{@code maxAspect} are width/height, so a range like 0.6..1.6 tolerates a
-     * ball turning as it rolls.
-     *
-     * <p>Takes ownership of {@code mask} and releases it, because a per-frame Mat that is never
-     * released leaks native memory for the whole match.
+     * <p>Takes ownership of {@code mask} and releases it: a per-frame Mat that is never released
+     * leaks native memory for the whole match.
      */
     protected void blobsFromMask(Mat mask, BallColor color,
                                  double minArea, double maxArea,

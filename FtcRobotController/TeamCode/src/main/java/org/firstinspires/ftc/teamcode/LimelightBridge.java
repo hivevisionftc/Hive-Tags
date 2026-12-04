@@ -20,35 +20,29 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Turns a Limelight 3A result into the SDK detection type everything downstream already reads.
+ * Converts a Limelight 3A result into the SDK detection type the rest of the code reads, so a
+ * Limelight and a USB webcam are interchangeable from {@link AprilTagTargeting} down.
  *
- * <p>The dashboard, {@link AprilTagTargeting} and the state JSON all consume
- * {@code List<AprilTagDetection>}, so a Limelight and a USB webcam are interchangeable from the
- * targeting rules down. Nothing above this class knows which one it is looking at.
- *
- * <p>What the Limelight does not report, and how it is filled in:
+ * <p>Values the Limelight does not report, and what is used instead:
  * <ul>
- *   <li><b>hamming</b> - not exposed over the SDK API, so 0 (assume clean).</li>
- *   <li><b>decisionMargin</b> - likewise; 100 means "no margin gate", so a team's
- *       {@code minDecisionMargin} never silently drops every Limelight detection.</li>
- *   <li><b>roll</b> - taken from the Limelight's own {@code skew}, which is the tag's
- *       rotation in the image: the same quantity the |roll| rule gates on.</li>
- *   <li><b>cluster detections</b> - a Limelight reports fiducials one by one, so there is no
- *       cluster object; {@code minClusterPercent} simply has nothing to act on in this mode.</li>
+ *   <li><b>hamming</b>: not exposed, so 0 (clean).</li>
+ *   <li><b>decisionMargin</b>: not exposed. 100 passes any margin gate, so a configured
+ *       {@code minDecisionMargin} never drops every Limelight detection.</li>
+ *   <li><b>roll</b>: the Limelight's {@code skew}, the tag's rotation in the image, which is
+ *       what the |roll| rule gates on.</li>
+ *   <li><b>clusters</b>: fiducials arrive one by one, so there is no cluster object and
+ *       {@code minClusterPercent} has nothing to act on.</li>
  * </ul>
  */
 public final class LimelightBridge {
 
-    /** Limelight translation is in metres (LLResult.createPose3DRobot). */
     private static final double METERS_TO_INCHES = 39.37007874015748;
 
-    /** The SDK's own margin scale: high enough that the gate passes, low enough to format. */
     private static final float MARGIN_NOT_REPORTED = 100f;
 
     private LimelightBridge() {
     }
 
-    /** {@return every fiducial in this result as SDK detections, or an empty list}. */
     public static List<AprilTagDetection> toDetections(LLResult result, AprilTagConfig config) {
         if (result == null || config == null) {
             return Collections.emptyList();
@@ -68,7 +62,7 @@ public final class LimelightBridge {
         return out;
     }
 
-    /** {@return one fiducial as an SDK single detection, or null when the entry is unusable}. */
+    /** Null when the fiducial entry is unusable. */
     public static AprilTagSingleDetection toDetection(FiducialResult f, AprilTagConfig config,
                                                        long acqNanos) {
         if (f == null || config == null) {
@@ -82,8 +76,8 @@ public final class LimelightBridge {
         double elevation = f.getTargetYDegrees();
         double range = Math.sqrt(pos[0] * pos[0] + pos[1] * pos[1] + pos[2] * pos[2]);
         if (range == 0.0) {
-            // No t6t_cs in the payload: fall back to the angle pair so range-gating still has
-            // something monotonic rather than a bogus "at the camera" reading.
+            // No t6t_cs in the payload: fall back to the angle pair so range gating still has a
+            // monotonic value instead of a false "at the camera" reading.
             range = Double.NaN;
         }
 
@@ -101,7 +95,6 @@ public final class LimelightBridge {
                 acqNanos, DistanceUnit.INCH);
     }
 
-    /** {@return the target's position in the camera frame, in inches}. */
     static double[] cameraSpaceInches(FiducialResult f) {
         Pose3D target = f.getTargetPoseCameraSpace();
         if (target == null || target.getPosition() == null) {
@@ -115,7 +108,7 @@ public final class LimelightBridge {
         return new double[] {p.x * scale, p.y * scale, p.z * scale};
     }
 
-    /** {@return the four pixel corners, or a one-pixel quad when the payload has no pts}. */
+    /** Falls back to a one-pixel quad when the payload has no corner points. */
     static Point[] corners(FiducialResult f, Point centre) {
         List<List<Double>> pts = f.getTargetCorners();
         if (pts != null && pts.size() >= 4) {
@@ -141,13 +134,11 @@ public final class LimelightBridge {
         };
     }
 
-    /* ---------------- the dashboard's "push tag size" button ---------------- */
 
-    /** Outcome of {@link #patchTagSize}: the rewritten pipeline, or null with the reason. */
+    /** Result of {@link #patchTagSize}: the rewritten pipeline, or null with the reason. */
     public static final class PipelinePatch {
         /** The pipeline JSON with only the tag size changed; null when nothing was changed. */
         public final String json;
-        /** What happened, in dashboard words: what was found, what it became, or why not. */
         public final String message;
 
         private PipelinePatch(String json, String message) {
@@ -157,21 +148,16 @@ public final class LimelightBridge {
     }
 
     /**
-     * The units a Limelight pipeline might store its tag size in, best guess first.
-     *
-     * <p>The device's own UI documents the AprilTag slider in millimetres ("165.1"), so mm is
-     * assumed whenever the value fits it; the rest exist so a pipeline saved in inches, centimetres
-     * or metres is recognised as such rather than rewritten in the wrong scale.
+     * Units a pipeline might store its tag size in, best guess first. The Limelight UI shows the
+     * size slider in millimetres ("165.1"), so mm is assumed whenever the value fits. The others
+     * stop a pipeline saved in inches, centimetres or metres from being rewritten in the wrong scale.
      */
     private static final String[] UNITS = {"mm", "in", "cm", "m"};
     private static final double[] INCHES_PER_UNIT = {1.0 / 25.4, 1.0, 1.0 / 2.54, 1.0 / 0.0254};
     private static final int[] DECIMALS = {1, 3, 2, 4};
     /**
-     * What still reads as a tag length once a value is taken in any of those units.
-     *
-     * <p>Half an inch is the floor because it is what separates the two readings that actually
-     * occur: a value of {@code 4.0} is a 4 in tag, never a 4 mm one, so the millimetres reading
-     * of anything under half an inch is rejected rather than guessed at.
+     * Smallest value that still reads as a tag length in any unit. Half an inch separates the two
+     * readings that occur in practice: 4.0 is a 4 in tag, never 4 mm.
      */
     private static final double MIN_TAG_IN = 0.5;
     private static final double MAX_TAG_IN = 48.0;
@@ -189,19 +175,15 @@ public final class LimelightBridge {
     }
 
     /**
-     * Rewrites one key of a Limelight pipeline JSON: its tag size, set to {@code tagSizeIn}.
+     * Rewrites the tag size in a Limelight pipeline JSON and leaves every other setting alone.
      *
-     * <p>The button behind this reads the device's own pipeline file, changes this one number and
-     * hands the whole thing back, so every other setting on the camera - family, exposure,
-     * resolution, calibration - is carried through untouched. Which key holds the tag size is not
-     * documented, so it is looked up (a numeric key whose name mentions "size") and the unit is
-     * inferred from the value already there, preferring an exact match against the dashboard's own
-     * tag size and falling back to the millimetres the Limelight UI shows. When neither is
-     * convincing nothing is written: the message reports what was found instead.
+     * <p>The size key is not documented, so it is found as a numeric key whose name mentions
+     * "size", and the unit is inferred from the value already there: an exact match against
+     * {@code tagSizeIn} in any unit first, then the millimetres the Limelight UI shows. If neither
+     * is convincing nothing is written, and the message says what was found.
      *
-     * @param pipelineJson the device's pipeline file, as {@code GET /pipeline-atindex} returns it
-     * @param tagSizeIn    the tag side length this dashboard has been ranging with
-     * @return the patched JSON with its message, or json == null with the refusal
+     * @param pipelineJson the file returned by {@code GET /pipeline-atindex}
+     * @param tagSizeIn    the tag size the dashboard is ranging with
      */
     public static PipelinePatch patchTagSize(String pipelineJson, double tagSizeIn) {
         if (pipelineJson == null || pipelineJson.trim().isEmpty()) {
@@ -242,8 +224,8 @@ public final class LimelightBridge {
 
         Candidate chosen = null;
         int unit = -1;
-        // Tier 1: the value already equals the dashboard's tag size measured in one of the units -
-        // that fixes both the key and the unit beyond argument.
+        // Prefer a value that already equals the dashboard's tag size in some unit. That fixes both
+        // the key and the unit.
         search:
         for (Candidate c : cands) {
             for (int u = 0; u < UNITS.length; u++) {
@@ -256,7 +238,7 @@ public final class LimelightBridge {
             }
         }
         if (chosen == null) {
-            // Tier 2: the device's own value, read in each unit, has to be a plausible tag length.
+            // Otherwise accept the device's own value if it is a plausible tag length in some unit.
             chosen = cands.get(0);
             for (int u = 0; u < UNITS.length; u++) {
                 double inches = chosen.value * INCHES_PER_UNIT[u];
@@ -289,7 +271,6 @@ public final class LimelightBridge {
         return new PipelinePatch(encoded, message);
     }
 
-    /** Numeric keys whose name mentions a size, at one level of the pipeline tree. */
     private static void collectSizeKeys(JSONObject owner, List<Candidate> out) {
         java.util.Iterator<String> it = owner.keys();
         while (it.hasNext()) {

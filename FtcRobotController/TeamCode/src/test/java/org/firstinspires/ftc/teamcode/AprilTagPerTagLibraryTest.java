@@ -12,14 +12,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The webcam detector must report tags one by one, not one per hive cell.
- *
- * <p>SDK 12 groups a cell's four tags into a cluster and emits a single {@code
- * AprilTagClusterDetection} for them - one dashboard row, no corners, no per-tag pose. The OpMode
- * therefore runs the detector with {@code AprilTagDashboardOpMode.perTagLibrary()}, which
- * re-registers every cluster member as a plain tag. These tests hold that library to the two
- * things the dashboard needs from it: no clusters left to fold tags into, and every detected tag
- * still carrying the metadata - name and real size - that a pose solve needs.
+ * The webcam detector must report tags one by one. SDK 12 folds a hive cell's four tags into one
+ * {@code AprilTagClusterDetection} with no corners and no per-tag pose, so the OpMode runs the
+ * detector with {@code AprilTagDashboardOpMode.perTagLibrary()}. These tests check that the
+ * library leaves no clusters to fold tags into and that every tag keeps the metadata (name and
+ * real size) a pose solve needs.
  */
 class AprilTagPerTagLibraryTest {
 

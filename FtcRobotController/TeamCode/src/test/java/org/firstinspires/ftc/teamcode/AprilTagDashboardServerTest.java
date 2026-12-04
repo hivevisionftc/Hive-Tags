@@ -22,13 +22,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The HTTP contract the browser dashboard speaks: {@code GET /} serves the page,
- * {@code POST /api/config} reaches the backend on the OpMode's thread, {@code GET /api/state}
- * returns what the backend last published, and {@code close()} really gives the port back.
+ * The HTTP contract of the dashboard: {@code GET /} serves the page, {@code POST /api/config}
+ * reaches the backend on the OpMode's thread, {@code GET /api/state} returns what the backend
+ * last published, and {@code close()} gives the port back.
  *
- * <p>The server prefers port 8080 but moves to 8082+ when 8080 is taken - on a Control Hub the
- * Robot Controller app serves OnBot Java there - so these tests are skipped, loudly, if that
- * whole range is held by something else.
+ * <p>The server moves from 8080 to 8082 and up when 8080 is taken, as it is on a Control Hub.
+ * Tests are skipped if that whole range is held by something else.
  */
 class AprilTagDashboardServerTest {
 
@@ -65,7 +64,7 @@ class AprilTagDashboardServerTest {
     void startServer() throws IOException {
         Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
                 "port " + AprilTagDashboardServer.PORT + " is already in use - "
-                        + "stop the desktop dashboard (DesktopSimMain) before running these tests");
+                        + "stop whatever holds it before running these tests");
         server = new AprilTagDashboardServer(backend);
     }
 
@@ -125,7 +124,7 @@ class AprilTagDashboardServerTest {
                     "the first dashboard holds 8080, so the second must move: "
                             + server.port() + " vs " + second.port());
             assertEquals(AprilTagDashboardServer.PORT + 2, second.port(),
-                    "8081 belongs to the detection ingest, so the next free port is 8082");
+                    "8081 is skipped, so the next free port is 8082");
         } finally {
             second.close();
         }
@@ -281,9 +280,9 @@ class AprilTagDashboardServerTest {
     }
 
     /**
-     * The Limelight streams for itself on :5802. Asked to relay such a feed, the dashboard has to
-     * serve its frames on the same {@code /stream.mjpg} the webcam uses: the page keeps one URL,
-     * and the video keeps working over the robot's wifi and through {@code adb reverse} alike.
+     * The Limelight streams for itself on port 5802. The dashboard relays that feed on the same
+     * {@code /stream.mjpg} as the webcam, so the page keeps one URL and the video works over
+     * wifi and {@code adb reverse}.
      */
     @Test
     void liveViewRelaysACamerasOwnMjpegFeed() throws Exception {

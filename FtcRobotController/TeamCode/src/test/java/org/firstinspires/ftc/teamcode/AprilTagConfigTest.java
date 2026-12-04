@@ -9,11 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The tunable config the dashboard posts to: defaults, the dirty flag the OpMode loop polls,
- * clamping of hostile slider values, the JSON round trip, and the hive-cell tip check.
- *
- * <p>Runs against the real {@code org.json} SimLoop puts on the test classpath, which is what the
- * Android runtime provides on the robot - Android's own copy is a stub in a JVM test.
+ * Defaults, the dirty flag the OpMode loop polls, clamping of out-of-range slider values, the
+ * JSON round trip and the hive cell tip check. Runs against the real {@code org.json} that
+ * SimLoop puts on the test classpath, since Android's copy is a stub in a JVM test.
  */
 class AprilTagConfigTest {
 

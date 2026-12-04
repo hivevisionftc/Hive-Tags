@@ -25,12 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The scorability rules of the FTC AprilTag Clusters tech tip, run against the SDK 12.0
- * detection types that {@code AprilTagProcessor} actually hands the OpMode.
- *
- * <p>Every detection here is constructed directly rather than decoded from pixels, because the
- * question under test is the RULES, not the decoder. {@link AprilTagSimVisionTest} is the other
- * half: geometry coming from SimLoop's simulated camera.
+ * The scorability rules from the FTC AprilTag Clusters tech tip, run against the SDK 12.0
+ * detection types. Detections are constructed directly, since the rules are under test and not
+ * the decoder. {@link AprilTagSimVisionTest} covers the geometry side.
  */
 class AprilTagTargetingTest {
 

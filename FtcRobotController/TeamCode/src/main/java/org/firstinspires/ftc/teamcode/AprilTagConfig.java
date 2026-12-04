@@ -4,11 +4,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Runtime tunables for the AprilTag webcam dashboard.
- *
- * Every field can be changed from the browser while the OpMode is running. Fields that
- * affect the camera or the processor are marked dirty and applied by the OpMode loop
- * (camera work must not happen on the dashboard's HTTP threads).
+ * Runtime settings for the dashboard. Fields are written from the HTTP threads. Anything that
+ * touches the camera or the processor raises a dirty flag and is applied by the OpMode loop,
+ * so camera calls never happen on an HTTP thread.
  */
 public class AprilTagConfig {
 
@@ -20,46 +18,36 @@ public class AprilTagConfig {
     public static final int GAIN_UNCHANGED = -1;
     public static final float DECIMATION_MIN = 1f;
     public static final float DECIMATION_MAX = 4f;
-    /** Default pose solver: OPENCV_ITERATIVE is the stable, standard FTC pose solver. */
     public static final String POSE_SOLVER_DEFAULT = "OPENCV_ITERATIVE";
 
-    /** Vision source: a USB webcam through VisionPortal (SDK detection), or a Limelight 3A
-     *  polled straight from the HardwareMap (the module does its own detection). */
+    /** WEBCAM detects through the SDK. LIMELIGHT reads results the camera computes itself. */
     public static final String MODE_WEBCAM = "WEBCAM";
     public static final String MODE_LIMELIGHT = "LIMELIGHT";
     public static final String[] MODES = {MODE_WEBCAM, MODE_LIMELIGHT};
 
     public volatile String cameraName = "Webcam 1";
-    /** Which source feeds `latestDetections`. Both reach the same targeting rules. */
     public volatile String cameraMode = MODE_WEBCAM;
-    /** HardwareMap device name of the Limelight (FTC Driver Station configuration). */
+    /** HardwareMap name from the Driver Station configuration. */
     public volatile String limelightName = "limelight";
-    /** How often the OpMode asks the Limelight for a result, 1..120 Hz. 100 Hz is the rate the
-     *  Limelight's own examples use, and it keeps the result in hand ~40 ms fresher than 20 Hz. */
+    /** 1 to 120 Hz. 100 is the rate Limelight's own examples use. */
     public volatile int limelightPollHz = 100;
-    /** Hostname or IP to reach the Limelight with when the device does not report one that
-     *  works - a renamed camera is no longer at limelight.local. Empty means "ask the device",
-     *  which is what the SDK itself does. */
+    /** Overrides the host the SDK reports, for a camera renamed away from limelight.local.
+     *  Empty means use the SDK's address. */
     public volatile String limelightHost = "";
-    /** Limelight pipeline slot (0-9) the OpMode should keep the camera on, or -1 to leave the
-     *  camera on whatever pipeline it is already running. */
+    /** Pipeline slot (0-9) to hold the camera on, or -1 to leave it as it is. */
     public volatile int limelightPipeline = -1;
-    /** JSON object of tag id -> name, e.g. {"1":"R_HIVE"}. Limelight results carry no names,
-     *  so this is what gives them (and so the alliance rule) something to read. */
+    /** JSON object of tag id to name, e.g. {"1":"R_HIVE"}. Limelight results carry no names and the
+     *  alliance rule needs them. */
     public volatile String tagNames = "{}";
-    /** One-shot request: push {@link #tagSizeIn} onto the Limelight's active pipeline. Set by a
-     *  dashboard POST, consumed by the OpMode loop, never serialized back - it is an event,
-     *  not a setting. */
+    /** One-shot request, not a setting: set by a dashboard POST, cleared by the OpMode loop, never serialized. */
     public volatile boolean pushTagSize = false;
     public volatile int resolution = 0;
-    /** 1 = full resolution. Decimating costs recall: a 24 px tag becomes 12 px at 2x and
-     *  drops off the detection list, so full-res is the default. */
+    /** Higher values trade recall for speed: a 24 px tag at 2x is 12 px and may drop out. */
     public volatile float decimation = 1f;
     public volatile long exposureUs = EXPOSURE_AUTO;
     public volatile int gain = GAIN_UNCHANGED;
-    /** Real-world tag side length in inches - drives every range number. */
+    /** Real tag side length in inches. Every range is derived from it. */
     public volatile double tagSizeIn = 5.0;
-    /** Horizontal camera FOV in degrees - converts pixels to angles. */
     public volatile double fovDeg = 65.0;
     public volatile String alliance = "RED";
     public volatile double maxRollDeg = 90.0;
@@ -69,17 +57,15 @@ public class AprilTagConfig {
     public volatile boolean showUnscorable = true;
     public volatile boolean liveView = false;
 
-    /** Pitch (deg) of the hive cell's tag cluster while it is upright - calibrate this. */
+    /** Pitch of an upright cell's tag cluster. Calibrate it from the dashboard. */
     public volatile double hiveBaselinePitchDeg = 0.0;
-    /** How far pitch must move from the baseline before the cell counts as tipped. */
     public volatile double hiveTippedThresholdDeg = 25.0;
 
     private boolean dirty = true;
-    /** Parsed copy of {@link #tagNames}; rebuilt whenever the raw string changes. */
     private volatile java.util.Map<Integer, String> tagNameCache = null;
     private String lastTagNames = null;
 
-    /** Merge a partial JSON object (only the keys the dashboard changed) into the config. */
+    /** Merges a partial JSON object (only the keys the dashboard changed) into the config. */
     public synchronized void applyJson(String body) {
         if (body == null || body.isEmpty()) {
             return;
@@ -99,8 +85,8 @@ public class AprilTagConfig {
                 limelightPipeline = clampInt(o.getInt("limelightPipeline"), -1, 9);
             }
             if (o.has("tagNames")) {
-                // The dashboard may send the map as an object or as a pre-encoded string;
-                // either way only a well-formed object is ever stored, so toJson stays valid.
+                // The dashboard may send the map as an object or as an encoded string. Only a
+                // well-formed object is stored, so toJson always emits valid JSON.
                 Object t = o.get("tagNames");
                 String s = (t instanceof JSONObject) ? t.toString() : String.valueOf(t);
                 if (isJsonObject(s)) {
@@ -130,18 +116,17 @@ public class AprilTagConfig {
             }
             dirty = true;
         } catch (JSONException ignored) {
-            // A malformed dashboard POST must never kill the OpMode.
+            // Ignore malformed POST bodies so a bad request cannot stop the OpMode.
         }
     }
 
-    /** Returns true once after any change, so the OpMode applies camera work exactly once. */
+    /** Returns true once after any change, so camera work is applied once per change. */
     public synchronized boolean consumeDirty() {
         boolean d = dirty;
         dirty = false;
         return d;
     }
 
-    /** Returns true once per dashboard request, so the Limelight round-trip runs exactly once. */
     public synchronized boolean consumePushTagSize() {
         boolean b = pushTagSize;
         pushTagSize = false;
@@ -207,15 +192,9 @@ public class AprilTagConfig {
     }
 
     /**
-     * BIOBUZZ hive-cell tip check.
-     *
-     * The 4-tag AprilTag cluster is mounted on the UNDERSIDE of the cell, so the cluster's
-     * pose rides along with the cell: when the cell rocks over, the whole cluster's pitch
-     * shifts by (at least) the mechanical tilt angle of the structure.
-     *
-     * Calibrate `baselinePitchDeg` while the cell is at rest upright, then flag any cell
-     * whose pitch has moved more than `thresholdDeg` from that baseline. Returns false when
-     * nothing is detected, so an empty frame never reads as "tipped".
+     * True when the cluster's pitch has moved more than {@code thresholdDeg} from the upright
+     * baseline. The cluster is on the underside of the cell, so it tips with it. A missing pitch
+     * (NaN, when nothing is detected) never reads as tipped.
      */
     public static boolean isTipped(double pitchDeg, double baselinePitchDeg, double thresholdDeg) {
         if (Double.isNaN(pitchDeg) || Double.isInfinite(pitchDeg)) {
@@ -224,12 +203,11 @@ public class AprilTagConfig {
         return Math.abs(pitchDeg - baselinePitchDeg) > Math.abs(thresholdDeg);
     }
 
-    /** {@return true when detections come from a Limelight rather than a USB webcam}. */
     public boolean isLimelight() {
         return MODE_LIMELIGHT.equals(cameraMode);
     }
 
-    /** Only WEBCAM and LIMELIGHT exist; anything else in a POST falls back to WEBCAM. */
+    /** Anything other than WEBCAM or LIMELIGHT falls back to WEBCAM. */
     static String normalizeMode(String raw) {
         String m = raw == null ? "" : raw.trim().toUpperCase(java.util.Locale.US);
         for (String known : MODES) {
@@ -241,11 +219,8 @@ public class AprilTagConfig {
     }
 
     /**
-     * A host that can be put straight into a URL: no scheme, no path, no port.
-     *
-     * <p>People type what the browser shows ("https://limelight.local:5801/"), but the link and
-     * the REST call each add their own port, so everything except the host itself is dropped -
-     * otherwise the two would disagree about where the camera is.
+     * Reduces what a user pasted ("https://limelight.local:5801/") to a bare host. The dashboard
+     * link and the REST calls each add their own port.
      */
     static String sanitizeHost(String raw) {
         if (raw == null) {
@@ -276,10 +251,8 @@ public class AprilTagConfig {
     }
 
     /**
-     * {@return the id -> name table from {@link #tagNames}}, parsed once per edit.
-     *
-     * The SDK attaches names to webcam detections itself; Limelight results arrive nameless,
-     * so the bridge looks names up here and the alliance rule still has something to read.
+     * Tag id to name table parsed from {@link #tagNames}. The SDK names webcam detections itself;
+     * Limelight results arrive unnamed, so {@link LimelightBridge} looks names up here.
      */
     public synchronized java.util.Map<Integer, String> tagNameMap() {
         String raw = tagNames == null ? "{}" : tagNames;
@@ -294,18 +267,17 @@ public class AprilTagConfig {
                 try {
                     parsed.put(Integer.valueOf(k.trim()), o.getString(k));
                 } catch (NumberFormatException | JSONException ignored) {
-                    // a key that is not an id is simply not part of the table
+                    // A key that is not an id is skipped.
                 }
             }
         } catch (JSONException ignored) {
-            // never stored malformed, but be safe: no names beats a thrown loop
+            // tagNames is validated before it is stored, so this is only a safeguard.
         }
         tagNameCache = parsed;
         lastTagNames = raw;
         return parsed;
     }
 
-    /** {@return the configured name for this tag id, or null when the table has none}. */
     public String tagName(int id) {
         String n = tagNameMap().get(id);
         return n == null || n.isEmpty() ? null : n;

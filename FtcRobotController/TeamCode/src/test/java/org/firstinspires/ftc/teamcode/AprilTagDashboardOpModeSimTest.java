@@ -31,18 +31,14 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The real {@link AprilTagDashboardOpMode} driven through SimLoop's {@code OpModeRunner}:
- * the SDK's own init / init_loop / loop / stop order, a {@link FakeHardwareMap} with no webcam
- * on it, and the dashboard answering HTTP while the sim ticks.
+ * Runs the shipping {@link AprilTagDashboardOpMode} through SimLoop's {@code OpModeRunner} with
+ * the SDK's own init / init_loop / loop / stop order and a hardware map with no webcam, while
+ * the dashboard answers HTTP.
  *
- * <p>Two seams are overridden here and nowhere else on the robot:
- * {@code createProcessor()} returns a stub because {@code AprilTagProcessor} loads OpenCV's
- * native library (SimLoop does not install OpenCV), and {@code rebuildPortal()} does nothing
- * because {@code VisionPortal} needs Android's camera stack. Everything else - config,
- * targeting, telemetry, the HTTP server and the state JSON - is the shipping code.
- *
- * <p>Tag geometry is covered by {@link AprilTagSimVisionTest}, which runs the simulator's
- * camera rather than a stub.
+ * <p>Only two seams are overridden: {@code createProcessor()} returns a stub, since the real
+ * one loads OpenCV's native library, and {@code rebuildPortal()} does nothing, since
+ * VisionPortal needs Android's camera stack. Config, targeting, telemetry, the server and the
+ * state JSON are shipping code. Tag geometry is covered by {@link AprilTagSimVisionTest}.
  */
 class AprilTagDashboardOpModeSimTest {
 
@@ -173,8 +169,7 @@ class AprilTagDashboardOpModeSimTest {
     @Test
     void opModeRunsAndServesStateWhileTheSimTicks() {
         Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
-                "port " + AprilTagDashboardServer.PORT + " is in use - stop the desktop "
-                        + "dashboard (DesktopSimMain) before running these tests");
+                "port " + AprilTagDashboardServer.PORT + " is in use - stop whatever holds it before running these tests");
 
         // Deliberately empty: no webcam is registered, so the OpMode must survive the lookup
         // failure and report it rather than dying in init().
@@ -210,8 +205,7 @@ class AprilTagDashboardOpModeSimTest {
     @Test
     void stateJsonReportsTheCameraItActuallyGot() {
         Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
-                "port " + AprilTagDashboardServer.PORT + " is in use - stop the desktop "
-                        + "dashboard (DesktopSimMain) before running these tests");
+                "port " + AprilTagDashboardServer.PORT + " is in use - stop whatever holds it before running these tests");
 
         FakeHardwareMap hardwareMap = new FakeHardwareMap();
         AprilTagDashboardOpMode opMode = new SimOpMode();
@@ -240,15 +234,13 @@ class AprilTagDashboardOpModeSimTest {
     }
 
     /**
-     * The reported bug: the dashboard page loads, then the OpMode "keeps shutting down when I
-     * play the OpMode". A camera that throws from getDetections() must not end the run - the
-     * OpMode keeps ticking, keeps the dashboard server up, and says what happened.
+     * A camera that throws from getDetections() must not end the run. The OpMode keeps ticking,
+     * keeps the dashboard up, and reports the error.
      */
     @Test
     void aCameraThatThrowsDoesNotEndTheOpModeAndTheDashboardSaysWhy() {
         Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
-                "port " + AprilTagDashboardServer.PORT + " is in use - stop the desktop "
-                        + "dashboard (DesktopSimMain) before running these tests");
+                "port " + AprilTagDashboardServer.PORT + " is in use - stop whatever holds it before running these tests");
 
         FakeHardwareMap hardwareMap = new FakeHardwareMap();
         AprilTagDashboardOpMode opMode = new AprilTagDashboardOpMode() {
@@ -286,15 +278,13 @@ class AprilTagDashboardOpModeSimTest {
     }
 
     /**
-     * The reported shutdown, at its root: the first frame with a tag in it killed the OpMode.
-     * A detection whose pose the SDK could not solve has a null ftcPose, and the state builder
-     * used to dereference it. It must be served as a row with no pose instead.
+     * A detection whose pose the SDK could not solve has a null ftcPose. It must be served as a
+     * row with no pose, not dereferenced.
      */
     @Test
     void aTagWithoutAPoseIsServedInsteadOfKillingTheLoop() {
         Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
-                "port " + AprilTagDashboardServer.PORT + " is in use - stop the desktop "
-                        + "dashboard (DesktopSimMain) before running these tests");
+                "port " + AprilTagDashboardServer.PORT + " is in use - stop whatever holds it before running these tests");
 
         FakeHardwareMap hardwareMap = new FakeHardwareMap();
         AprilTagDashboardOpMode opMode = new AprilTagDashboardOpMode() {
@@ -337,15 +327,13 @@ class AprilTagDashboardOpModeSimTest {
     }
 
     /**
-     * A catch (Exception) cannot save a run from an Error - and a detection class missing from
-     * the installed SDK raises NoClassDefFoundError the first time a tag is read. That is the
-     * failure that still ended the OpMode on the field, so the guard has to be Throwable.
+     * A detection class missing from the installed SDK raises NoClassDefFoundError the first time
+     * a tag is read. That is an Error, not an Exception, so the loop guard has to catch Throwable.
      */
     @Test
     void anErrorFromTheDetectionPathDoesNotEndTheOpModeEither() {
         Assumptions.assumeTrue(portFree(AprilTagDashboardServer.PORT),
-                "port " + AprilTagDashboardServer.PORT + " is in use - stop the desktop "
-                        + "dashboard (DesktopSimMain) before running these tests");
+                "port " + AprilTagDashboardServer.PORT + " is in use - stop whatever holds it before running these tests");
 
         FakeHardwareMap hardwareMap = new FakeHardwareMap();
         AprilTagDashboardOpMode opMode = new AprilTagDashboardOpMode() {

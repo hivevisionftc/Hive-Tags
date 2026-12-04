@@ -5,15 +5,14 @@ import org.opencv.core.Rect;
 import java.util.Locale;
 
 /**
- * One detected ball: the colour band that produced it, where it sits in the camera frame, and the
- * shape numbers the pipeline filtered on.
+ * One detected ball: its colour band, its place in the camera frame, and the shape numbers the
+ * pipeline filtered on.
  *
- * <p>Immutable on purpose - the OpMode reads these from its loop while the camera thread is
- * building the next frame's list, so a blob is never edited after it is handed out.
+ * <p>Immutable, because the OpMode reads blobs from its loop while the camera thread builds the
+ * next frame's list.
  */
 public final class BallBlob {
 
-    /** The colour band this blob matched. */
     public final BallColor color;
     /** Contour area, in camera pixels. */
     public final double area;
@@ -38,12 +37,10 @@ public final class BallBlob {
         this.fill = fill;
     }
 
-    /** {@return the centre of the bounding box, in camera pixels}. */
     public double centerX() {
         return left + width / 2.0;
     }
 
-    /** {@return the centre of the bounding box, in camera pixels}. */
     public double centerY() {
         return top + height / 2.0;
     }

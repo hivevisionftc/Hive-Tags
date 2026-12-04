@@ -21,16 +21,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The Limelight -&gt; SDK detection conversion, against geometry rather than fixtures.
+ * Limelight to SDK detection conversion, checked against geometry. {@link FakeLimelight3A} builds
+ * the real {@code /results} JSON from SimLoop's tag camera and hands it to the SDK's own
+ * {@code LLResult} parser, so only the bridge's reshape is under test: metres to inches,
+ * {@code tx/ty} to bearing and elevation, one single detection per fiducial.
  *
- * <p>{@link FakeLimelight3A} is the device: it builds the real {@code /results} JSON from
- * SimLoop's tag camera and hands it to the SDK's own {@code LLResult} parser, so everything
- * from {@code t6t_cs} to {@code tx} here is the same bytecode the robot runs. The bridge's job
- * is only the reshape: metres to inches, {@code tx/ty} to bearing/elevation, one
- * {@code AprilTagSingleDetection} per fiducial.
- *
- * <p>Geometry, camera at (6, 0, 10) in the field frame looking down +X (robot pose 0,0,0, mount
- * 6 in forward, 10 in up, no pitch):
+ * <p>Camera at (6, 0, 10) in the field frame looking down +X (robot pose 0,0,0, mount 6 in
+ * forward and 10 in up, no pitch):
  * <pre>
  *   tag 1 at (70,  10, 6):  dx 64, dy +10 (left), dz -4  ->  tx -8.9, ty -3.6, range 64.8
  *   tag 2 at (70, -10, 6):  dx 64, dy -10 (right), dz -4 ->  tx +8.9, ty -3.6, range 64.8
@@ -152,7 +149,6 @@ class LimelightBridgeTest {
                 "the result itself is still good");
     }
 
-    /* ---------------- patchTagSize: the "push tag size" button's whole job ---------------- */
 
     @Test
     void thePatchRewritesTheSizeAndCarriesEveryOtherSettingThrough() throws Exception {
