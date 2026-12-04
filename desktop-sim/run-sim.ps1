@@ -8,7 +8,7 @@ param([switch]$Webcam)
 $ErrorActionPreference = "Stop"
 
 $sim = Split-Path -Parent $MyInvocation.MyCommand.Path
-$team = Join-Path (Split-Path -Parent $sim) "TeamCode\src\main\java"
+$team = Join-Path (Split-Path -Parent $sim) "FtcRobotController\TeamCode\src\main\java"
 $libs = Join-Path $sim "libs"
 $out = Join-Path $sim "build\out"
 

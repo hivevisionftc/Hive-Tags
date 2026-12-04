@@ -1,6 +1,6 @@
 // Desktop simulator for the AprilTag dashboard: open this folder (desktop-sim) in
 // Android Studio and hit Run on DesktopSimMain, or:  ./gradlew run
-// It compiles only the two FTC-SDK-free classes from ../TeamCode plus the sim main.
+// It compiles only the two FTC-SDK-free classes from ../FtcRobotController/TeamCode plus the sim main.
 plugins {
     java
     application
@@ -17,7 +17,7 @@ dependencies {
 sourceSets {
     main {
         java {
-            setSrcDirs(listOf("../TeamCode/src/main/java", "src/main/java"))
+            setSrcDirs(listOf("../FtcRobotController/TeamCode/src/main/java", "src/main/java"))
             include(
                 "org/firstinspires/ftc/teamcode/DesktopSimMain.java",
                 "org/firstinspires/ftc/teamcode/AprilTagConfig.java",
