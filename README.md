@@ -1,8 +1,8 @@
 <div align="center">
 
-**[Read the docs](docs/setup.md)** · **[Join the Discord](https://discord.gg/jfj54TUmPT)**
+**[Read the docs](https://hivevision.dev/hivetags/setup/)** · **[Join the Discord](https://discord.gg/jfj54TUmPT)**
 
-[![Docs](https://img.shields.io/badge/DOCS-setup%20guide-F2F2F2?style=for-the-badge&labelColor=222222)](docs/setup.md)
+[![Docs](https://img.shields.io/badge/DOCS-setup%20guide-F2F2F2?style=for-the-badge&labelColor=222222)](https://hivevision.dev/hivetags/setup/)
 [![Join the Discord](https://img.shields.io/badge/DISCORD-join%20the%20server-F2F2F2?style=for-the-badge&labelColor=222222&logo=discord&logoColor=white)](https://discord.gg/jfj54TUmPT)
 [![License: MIT](https://img.shields.io/badge/LICENSE-MIT-F2F2F2?style=for-the-badge&labelColor=222222)](LICENSE)
 
@@ -16,8 +16,8 @@ AprilTag detection for FTC that works with the camera you already have. Every ta
 
 | Camera | How it works | Pick it if | Setup |
 | --- | --- | --- | --- |
-| **Limelight 3A** | The camera detects tags on its own processor | You already run a Limelight | [Guide](docs/setup.md#limelight-3a) |
-| **USB webcam** | Detection runs on the Control Hub through the FTC SDK | You want to start today | [Guide](docs/setup.md#usb-webcam) |
+| **Limelight 3A** | The camera detects tags on its own processor | You already run a Limelight | [Guide](https://hivevision.dev/hivetags/setup/#limelight-3a) |
+| **USB webcam** | Detection runs on the Control Hub through the FTC SDK | You want to start today | [Guide](https://hivevision.dev/hivetags/setup/#usb-webcam) |
 
 > Running the [Hive Vision](https://github.com/hivevisionftc/Hive-Vision) neural network on your Limelight? A Limelight runs one pipeline at a time, so keep the Limelight on the neural network and use a USB webcam for Hive Tags.
 
@@ -38,12 +38,12 @@ AprilTag detection for FTC that works with the camera you already have. Every ta
 
 ## Get started
 
-Everything lives in the [docs](docs/setup.md).
+Everything lives in the [docs](https://hivevision.dev/hivetags/setup/).
 
-- **New here?** Clone the repo, open `FtcRobotController/` in Android Studio and run the **AprilTag Dashboard** OpMode. Setup covers [Limelight](docs/setup.md#limelight-3a) and [webcam](docs/setup.md#usb-webcam).
+- **New here?** Clone the repo, open `FtcRobotController/` in Android Studio and run the **AprilTag Dashboard** OpMode. Setup covers [Limelight](https://hivevision.dev/hivetags/setup/#limelight-3a) and [webcam](https://hivevision.dev/hivetags/setup/#usb-webcam).
 - **Example OpModes:** [Dashboard](FtcRobotController/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/AprilTagDashboardOpMode.java) · [Telemetry only](FtcRobotController/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/AprilTagTelemetryOpMode.java)
 - **No robot?** Run the [desktop simulator](desktop-sim/run-sim.ps1) from your laptop.
-- **Stuck?** See [troubleshooting](docs/troubleshooting.md).
+- **Stuck?** See [troubleshooting](https://hivevision.dev/hivetags/troubleshooting/).
 
 ---
 
@@ -51,7 +51,7 @@ Everything lives in the [docs](docs/setup.md).
 
 A hive cell is scorable when its name starts with your alliance letter (`R` or `B`, or `ANY`) and its roll is within the roll limit, 90 degrees by default, which keeps upside-down cells out. Cluster percentage and decision margin filters are off until you turn them on. A tip check flags a cell whose pitch has moved more than 25 degrees from the upright baseline you calibrate.
 
-Every setting is on the [dashboard](docs/dashboard.md), including [targeting](docs/dashboard.md#targeting-rules) and the [tip check](docs/dashboard.md#hive-cell-tip-check). The [code calls](docs/use-in-code.md) behind them have their own page.
+Every setting is on the [dashboard](https://hivevision.dev/hivetags/dashboard/), including [targeting](https://hivevision.dev/hivetags/dashboard/#targeting-rules) and the [tip check](https://hivevision.dev/hivetags/dashboard/#hive-cell-tip-check). The [code calls](https://hivevision.dev/hivetags/use-in-code/) behind them have their own page.
 
 ## Team
 

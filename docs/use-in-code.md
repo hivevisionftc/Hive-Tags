@@ -1,6 +1,6 @@
 # Use it in your code
 
-The [dashboard](dashboard.md) works out which cluster is scorable, which one to target and whether a cell has tipped. Your OpMode can ask for the same answers: take the detections from the camera, then call the helpers in `AprilTagTargeting`.
+The [dashboard](https://hivevision.dev/hivetags/dashboard/) works out which cluster is scorable, which one to target and whether a cell has tipped. Your OpMode can ask for the same answers: take the detections from the camera, then call the helpers in `AprilTagTargeting`.
 
 ```java
 AprilTagConfig config = new AprilTagConfig();
@@ -19,13 +19,13 @@ Each is a static method on `AprilTagTargeting` and takes the detections plus you
 
 | Method | Returns |
 | --- | --- |
-| `isScorable` | `true` when that detection passes the [targeting rules](dashboard.md#targeting-rules) |
+| `isScorable` | `true` when that detection passes the [targeting rules](https://hivevision.dev/hivetags/dashboard/#targeting-rules) |
 | `bestTarget` | The closest scorable detection, or `null` |
 | `noTargetReason` | One line saying why nothing is scorable |
 
 ## Tip check in code
 
-The [tip check](dashboard.md#hive-cell-tip-check) reads the nearest cell's pitch — the same call the dashboard makes:
+The [tip check](https://hivevision.dev/hivetags/dashboard/#hive-cell-tip-check) reads the nearest cell's pitch — the same call the dashboard makes:
 
 ```java
 AprilTagDetection nearest = null;

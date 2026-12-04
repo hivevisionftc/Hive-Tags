@@ -26,7 +26,7 @@ The tag cluster is on the underside of the cell, so the cluster's pitch changes 
 
 ## Use it in your code
 
-To make the same calls from your own OpMode — targeting, the tip check — see **[Use it in your code](use-in-code.md)**.
+To make the same calls from your own OpMode — targeting, the tip check — see **[Use it in your code](https://hivevision.dev/hivetags/use-in-code/)**.
 
 ## Ports
 

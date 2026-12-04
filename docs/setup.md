@@ -62,4 +62,4 @@ The OpMode prints its address in the Driver Station telemetry when it starts. It
 | Laptop on the robot's network | The `Dashboard:` line from telemetry, for example `http://192.168.43.1:8082` |
 | Control Hub over USB | Run `adb reverse tcp:8082 tcp:8082` (use the port from that line), then open `http://localhost:8082` |
 
-Next: [Dashboard reference](dashboard.md).
+Next: [Dashboard reference](https://hivevision.dev/hivetags/dashboard/).
