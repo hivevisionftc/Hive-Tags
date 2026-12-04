@@ -5,7 +5,6 @@
 [![Docs](https://img.shields.io/badge/DOCS-setup%20guide-F2F2F2?style=for-the-badge&labelColor=222222)](docs/setup.md)
 [![Join the Discord](https://img.shields.io/badge/DISCORD-join%20the%20server-F2F2F2?style=for-the-badge&labelColor=222222&logo=discord&logoColor=white)](https://discord.gg/jfj54TUmPT)
 [![License: MIT](https://img.shields.io/badge/LICENSE-MIT-F2F2F2?style=for-the-badge&labelColor=222222)](LICENSE)
-[![FTC SDK 12.0+](https://img.shields.io/badge/FTC%20SDK-12.0%2B-F2F2F2?style=for-the-badge&labelColor=222222)](docs/setup.md)
 
 </div>
 
