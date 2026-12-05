@@ -1,12 +1,12 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.mechanisms.vision;
 
 import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Runtime settings for the dashboard. Fields are written from the HTTP threads. Anything that
- * touches the camera or the processor raises a dirty flag and is applied by the OpMode loop,
- * so camera calls never happen on an HTTP thread.
+ * Runtime settings for the dashboard. Fields are written from the HTTP threads.
+ * Anything that touches the camera or the processor raises a dirty flag and is
+ * applied by the OpMode loop, so camera calls never happen on an HTTP thread.
  */
 public class AprilTagConfig {
 
@@ -20,7 +20,10 @@ public class AprilTagConfig {
     public static final float DECIMATION_MAX = 4f;
     public static final String POSE_SOLVER_DEFAULT = "OPENCV_ITERATIVE";
 
-    /** WEBCAM detects through the SDK. LIMELIGHT reads results the camera computes itself. */
+    /**
+     * WEBCAM detects through the SDK. LIMELIGHT reads results the camera computes
+     * itself.
+     */
     public static final String MODE_WEBCAM = "WEBCAM";
     public static final String MODE_LIMELIGHT = "LIMELIGHT";
     public static final String[] MODES = {MODE_WEBCAM, MODE_LIMELIGHT};
@@ -31,18 +34,28 @@ public class AprilTagConfig {
     public volatile String limelightName = "limelight";
     /** 1 to 120 Hz. 100 is the rate Limelight's own examples use. */
     public volatile int limelightPollHz = 100;
-    /** Overrides the host the SDK reports, for a camera renamed away from limelight.local.
-     *  Empty means use the SDK's address. */
+    /**
+     * Overrides the host the SDK reports, for a camera renamed away from
+     * limelight.local. Empty means use the SDK's address.
+     */
     public volatile String limelightHost = "";
     /** Pipeline slot (0-9) to hold the camera on, or -1 to leave it as it is. */
     public volatile int limelightPipeline = -1;
-    /** JSON object of tag id to name, e.g. {"1":"R_HIVE"}. Limelight results carry no names and the
-     *  alliance rule needs them. */
+    /**
+     * JSON object of tag id to name, e.g. {"1":"R_HIVE"}. Limelight results carry
+     * no names and the alliance rule needs them.
+     */
     public volatile String tagNames = "{}";
-    /** One-shot request, not a setting: set by a dashboard POST, cleared by the OpMode loop, never serialized. */
+    /**
+     * One-shot request, not a setting: set by a dashboard POST, cleared by the
+     * OpMode loop, never serialized.
+     */
     public volatile boolean pushTagSize = false;
     public volatile int resolution = 0;
-    /** Higher values trade recall for speed: a 24 px tag at 2x is 12 px and may drop out. */
+    /**
+     * Higher values trade recall for speed: a 24 px tag at 2x is 12 px and may drop
+     * out.
+     */
     public volatile float decimation = 1f;
     public volatile long exposureUs = EXPOSURE_AUTO;
     public volatile int gain = GAIN_UNCHANGED;
@@ -65,16 +78,22 @@ public class AprilTagConfig {
     private volatile java.util.Map<Integer, String> tagNameCache = null;
     private String lastTagNames = null;
 
-    /** Merges a partial JSON object (only the keys the dashboard changed) into the config. */
+    /**
+     * Merges a partial JSON object (only the keys the dashboard changed) into the
+     * config.
+     */
     public synchronized void applyJson(String body) {
         if (body == null || body.isEmpty()) {
             return;
         }
         try {
             JSONObject o = new JSONObject(body);
-            if (o.has("cameraName")) cameraName = o.getString("cameraName").trim();
-            if (o.has("cameraMode")) cameraMode = normalizeMode(o.getString("cameraMode"));
-            if (o.has("limelightName")) limelightName = o.getString("limelightName").trim();
+            if (o.has("cameraName"))
+                cameraName = o.getString("cameraName").trim();
+            if (o.has("cameraMode"))
+                cameraMode = normalizeMode(o.getString("cameraMode"));
+            if (o.has("limelightName"))
+                limelightName = o.getString("limelightName").trim();
             if (o.has("limelightPollHz")) {
                 limelightPollHz = clampInt(o.getInt("limelightPollHz"), 1, 120);
             }
@@ -97,20 +116,34 @@ public class AprilTagConfig {
             if (o.has("pushTagSize") && o.getBoolean("pushTagSize")) {
                 pushTagSize = true;
             }
-            if (o.has("resolution")) resolution = clampInt(o.getInt("resolution"), 0, RES_W.length - 1);
-            if (o.has("decimation")) decimation = (float) o.getDouble("decimation");
-            if (o.has("tagSizeIn")) tagSizeIn = clamp(o.getDouble("tagSizeIn"), 0.1, 48.0);
-            if (o.has("fovDeg")) fovDeg = clamp(o.getDouble("fovDeg"), 20.0, 170.0);
-            if (o.has("exposureUs")) exposureUs = o.getLong("exposureUs");
-            if (o.has("gain")) gain = o.getInt("gain");
-            if (o.has("alliance")) alliance = o.getString("alliance").toUpperCase();
-            if (o.has("maxRollDeg")) maxRollDeg = o.getDouble("maxRollDeg");
-            if (o.has("minClusterPercent")) minClusterPercent = clampInt(o.getInt("minClusterPercent"), 0, 100);
-            if (o.has("minDecisionMargin")) minDecisionMargin = (float) o.getDouble("minDecisionMargin");
-            if (o.has("poseSolver")) poseSolver = o.getString("poseSolver");
-            if (o.has("showUnscorable")) showUnscorable = o.getBoolean("showUnscorable");
-            if (o.has("liveView")) liveView = o.getBoolean("liveView");
-            if (o.has("hiveBaselinePitchDeg")) hiveBaselinePitchDeg = o.getDouble("hiveBaselinePitchDeg");
+            if (o.has("resolution"))
+                resolution = clampInt(o.getInt("resolution"), 0, RES_W.length - 1);
+            if (o.has("decimation"))
+                decimation = (float) o.getDouble("decimation");
+            if (o.has("tagSizeIn"))
+                tagSizeIn = clamp(o.getDouble("tagSizeIn"), 0.1, 48.0);
+            if (o.has("fovDeg"))
+                fovDeg = clamp(o.getDouble("fovDeg"), 20.0, 170.0);
+            if (o.has("exposureUs"))
+                exposureUs = o.getLong("exposureUs");
+            if (o.has("gain"))
+                gain = o.getInt("gain");
+            if (o.has("alliance"))
+                alliance = o.getString("alliance").toUpperCase();
+            if (o.has("maxRollDeg"))
+                maxRollDeg = o.getDouble("maxRollDeg");
+            if (o.has("minClusterPercent"))
+                minClusterPercent = clampInt(o.getInt("minClusterPercent"), 0, 100);
+            if (o.has("minDecisionMargin"))
+                minDecisionMargin = (float) o.getDouble("minDecisionMargin");
+            if (o.has("poseSolver"))
+                poseSolver = o.getString("poseSolver");
+            if (o.has("showUnscorable"))
+                showUnscorable = o.getBoolean("showUnscorable");
+            if (o.has("liveView"))
+                liveView = o.getBoolean("liveView");
+            if (o.has("hiveBaselinePitchDeg"))
+                hiveBaselinePitchDeg = o.getDouble("hiveBaselinePitchDeg");
             if (o.has("hiveTippedThresholdDeg")) {
                 hiveTippedThresholdDeg = Math.max(1.0, o.getDouble("hiveTippedThresholdDeg"));
             }
@@ -120,7 +153,10 @@ public class AprilTagConfig {
         }
     }
 
-    /** Returns true once after any change, so camera work is applied once per change. */
+    /**
+     * Returns true once after any change, so camera work is applied once per
+     * change.
+     */
     public synchronized boolean consumeDirty() {
         boolean d = dirty;
         dirty = false;
@@ -192,9 +228,10 @@ public class AprilTagConfig {
     }
 
     /**
-     * True when the cluster's pitch has moved more than {@code thresholdDeg} from the upright
-     * baseline. The cluster is on the underside of the cell, so it tips with it. A missing pitch
-     * (NaN, when nothing is detected) never reads as tipped.
+     * True when the cluster's pitch has moved more than {@code thresholdDeg} from
+     * the upright baseline. The cluster is on the underside of the cell, so it tips
+     * with it. A missing pitch (NaN, when nothing is detected) never reads as
+     * tipped.
      */
     public static boolean isTipped(double pitchDeg, double baselinePitchDeg, double thresholdDeg) {
         if (Double.isNaN(pitchDeg) || Double.isInfinite(pitchDeg)) {
@@ -208,7 +245,7 @@ public class AprilTagConfig {
     }
 
     /** Anything other than WEBCAM or LIMELIGHT falls back to WEBCAM. */
-    static String normalizeMode(String raw) {
+    public static String normalizeMode(String raw) {
         String m = raw == null ? "" : raw.trim().toUpperCase(java.util.Locale.US);
         for (String known : MODES) {
             if (known.equals(m)) {
@@ -219,8 +256,8 @@ public class AprilTagConfig {
     }
 
     /**
-     * Reduces what a user pasted ("https://limelight.local:5801/") to a bare host. The dashboard
-     * link and the REST calls each add their own port.
+     * Reduces what a user pasted ("https://limelight.local:5801/") to a bare host.
+     * The dashboard link and the REST calls each add their own port.
      */
     static String sanitizeHost(String raw) {
         if (raw == null) {
@@ -251,8 +288,8 @@ public class AprilTagConfig {
     }
 
     /**
-     * Tag id to name table parsed from {@link #tagNames}. The SDK names webcam detections itself;
-     * Limelight results arrive unnamed, so {@link LimelightBridge} looks names up here.
+     * Tag id to name table parsed from {@link #tagNames}. The SDK names webcam
+     * detections itself;
      */
     public synchronized java.util.Map<Integer, String> tagNameMap() {
         String raw = tagNames == null ? "{}" : tagNames;
@@ -262,7 +299,7 @@ public class AprilTagConfig {
         java.util.Map<Integer, String> parsed = new java.util.TreeMap<>();
         try {
             JSONObject o = new JSONObject(raw);
-            for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) {
+            for (java.util.Iterator<String> it = o.keys(); it.hasNext();) {
                 String k = it.next();
                 try {
                     parsed.put(Integer.valueOf(k.trim()), o.getString(k));
@@ -283,7 +320,7 @@ public class AprilTagConfig {
         return n == null || n.isEmpty() ? null : n;
     }
 
-    static StringBuilder field(StringBuilder sb, String key, String value) {
+    public static StringBuilder field(StringBuilder sb, String key, String value) {
         sb.append('"').append(key).append("\":");
         if (value == null) {
             sb.append("null");
@@ -293,11 +330,11 @@ public class AprilTagConfig {
         return sb;
     }
 
-    static StringBuilder field(StringBuilder sb, String key, double value) {
+    public static StringBuilder field(StringBuilder sb, String key, double value) {
         return field(sb, key, (double) value, 0);
     }
 
-    static StringBuilder field(StringBuilder sb, String key, double value, int decimals) {
+    public static StringBuilder field(StringBuilder sb, String key, double value, int decimals) {
         sb.append('"').append(key).append("\":");
         if (Double.isNaN(value) || Double.isInfinite(value)) {
             sb.append("null");
@@ -309,7 +346,7 @@ public class AprilTagConfig {
         return sb;
     }
 
-    static StringBuilder field(StringBuilder sb, String key, boolean value) {
+    public static StringBuilder field(StringBuilder sb, String key, boolean value) {
         sb.append('"').append(key).append("\":").append(value);
         return sb;
     }
@@ -319,12 +356,22 @@ public class AprilTagConfig {
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             switch (c) {
-                case '"': sb.append("\\\""); break;
-                case '\\': sb.append("\\\\"); break;
-                case '\n': sb.append("\\n"); break;
-                case '\r': sb.append("\\r"); break;
-                case '\t': sb.append("\\t"); break;
-                default:
+                case '"' :
+                    sb.append("\\\"");
+                    break;
+                case '\\' :
+                    sb.append("\\\\");
+                    break;
+                case '\n' :
+                    sb.append("\\n");
+                    break;
+                case '\r' :
+                    sb.append("\\r");
+                    break;
+                case '\t' :
+                    sb.append("\\t");
+                    break;
+                default :
                     if (c < 0x20) {
                         sb.append(String.format(java.util.Locale.US, "\\u%04x", (int) c));
                     } else {
