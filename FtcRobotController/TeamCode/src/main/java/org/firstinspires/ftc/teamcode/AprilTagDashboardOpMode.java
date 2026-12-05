@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.opmodes.testop;
 
 import android.util.Size;
 
@@ -13,6 +13,10 @@ import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.controls.ExposureControl;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.controls.GainControl;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.teamcode.mechanisms.vision.AprilTagConfig;
+import org.firstinspires.ftc.teamcode.mechanisms.vision.AprilTagTargeting;
+import org.firstinspires.ftc.teamcode.mechanisms.vision.LimelightBridge;
+import org.firstinspires.ftc.teamcode.mechanisms.vision.MjpegFrameGrabber;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterMemberMetadata;
@@ -37,14 +41,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * AprilTag detection with a live tuning dashboard, for a USB webcam or a Limelight 3A.
+ * AprilTag detection with a live tuning dashboard, for a USB webcam or a
+ * Limelight 3A.
  *
- * <p>Open the address printed in the Driver Station telemetry from a laptop on the robot's
- * network, or use {@code adb reverse tcp:8080 tcp:8080} over USB. The dashboard serves
- * detections as JSON and changes exposure, gain, decimation, pose solver, resolution and the
- * targeting rules without a redeploy. If port 8080 is taken, the next free port is used.
+ * <p>
+ * Open the address printed in the Driver Station telemetry from a laptop on the
+ * robot's network, or use {@code adb reverse tcp:8080 tcp:8080} over USB. The
+ * dashboard serves detections as JSON and changes exposure, gain, decimation,
+ * pose solver, resolution and the targeting rules without a redeploy. If port
+ * 8080 is taken, the next free port is used.
  *
- * <p>Requires FTC SDK 12.0 or newer (AprilTag clusters).
+ * <p>
+ * Requires FTC SDK 12.0 or newer (AprilTag clusters).
  */
 @TeleOp(name = "AprilTag Dashboard", group = "Vision")
 public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboardServer.Backend {
@@ -53,18 +61,28 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
     private AprilTagProcessor aprilTag;
     private MjpegFrameGrabber frameGrabber;
     private VisionPortal portal;
-    /** Non-null while the Limelight is the source. It is polled directly, with no VisionPortal. */
+    /**
+     * Non-null while the Limelight is the source. It is polled directly, with no
+     * VisionPortal.
+     */
     private Limelight3A limelight;
     private String lastCameraMode = AprilTagConfig.MODE_WEBCAM;
     private int lastPollHzApplied = -1;
-    /** Pipeline slot last sent to the Limelight, or MIN_VALUE if none has been sent yet. */
+    /**
+     * Pipeline slot last sent to the Limelight, or MIN_VALUE if none has been sent
+     * yet.
+     */
     private int lastPipelineApplied = Integer.MIN_VALUE;
-    /** Limits pipeline corrections to one a second, so a camera that keeps drifting off its
-     *  pipeline does not cost an HTTP call every loop. */
+    /**
+     * Limits pipeline corrections to one a second, so a camera that keeps drifting
+     * off its pipeline does not cost an HTTP call every loop.
+     */
     private long lastPipelineSwitchNanos;
     private static final long PIPELINE_RETRY_NANOS = 1_000_000_000L;
-    /** Telemetry is cleared on every update, so this line is re-added each loop instead of
-     *  printed once in init(). */
+    /**
+     * Telemetry is cleared on every update, so this line is re-added each loop
+     * instead of printed once in init().
+     */
     private String dashboardLine = "";
     private AprilTagDashboardServer server;
     private List<AprilTagDetection> latestDetections = java.util.Collections.emptyList();
@@ -73,7 +91,10 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
     private volatile String lastError = "";
     /** Outcome of the last "push tag size" press, shown on the dashboard. */
     private volatile String llSync = "";
-    /** Latest Limelight result. The active pipeline shown on the dashboard is read from it. */
+    /**
+     * Latest Limelight result. The active pipeline shown on the dashboard is read
+     * from it.
+     */
     private LLResult lastLLResult;
 
     private long loopMs;
@@ -115,7 +136,8 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
             lastError = "dashboard server failed: " + e;
             telemetry.addLine(lastError);
         }
-        // The portal is built before the server exists, so the grabber is pointed at it here.
+        // The portal is built before the server exists, so the grabber is pointed at it
+        // here.
         if (frameGrabber != null) {
             frameGrabber.setServer(server);
         }
@@ -138,24 +160,27 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
         try {
             loopOnce();
         } catch (Throwable e) {
-            // Throwable, not Exception: a mismatched SDK surfaces as NoClassDefFoundError, and a webcam
+            // Throwable, not Exception: a mismatched SDK surfaces as NoClassDefFoundError,
+            // and a webcam
             // that drops mid-stream or a control it refuses must not end the OpMode either.
             lastError = describeFailure("loop", e);
         }
     }
 
     /**
-     * Formats a failure for the dashboard, e.g. "loop: java.lang.NoClassDefFoundError: ... &lt;-
-     * AprilTagTargeting.isScorable:31". An Error often has no message, so the throw site is what
-     * identifies the fault.
+     * Formats a failure for the dashboard, e.g. "loop:
+     * java.lang.NoClassDefFoundError: ... &lt;- AprilTagTargeting.isScorable:31".
+     * An Error often has no message, so the throw site is what identifies the
+     * fault.
      */
     private static String describeFailure(String where, Throwable e) {
         StringBuilder sb = new StringBuilder(where).append(": ").append(e);
         StackTraceElement[] frames = e.getStackTrace();
         for (int i = 0; frames != null && i < frames.length && i < 3; i++) {
             StackTraceElement f = frames[i];
-            sb.append(" <- ").append(shortClass(f.getClassName()))
-                    .append('.').append(f.getMethodName()).append(':').append(f.getLineNumber());
+            sb.append(" <- ").append(shortClass(f.getClassName())).append('.').append(f.getMethodName()).append(
+                    ':'
+            ).append(f.getLineNumber());
         }
         Throwable cause = e.getCause();
         if (cause != null && cause != e) {
@@ -196,7 +221,8 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
             pendingCameraApply = false;
         }
 
-        // The Limelight streams on its own, so the live view is pointed at the camera while it is the source.
+        // The Limelight streams on its own, so the live view is pointed at the camera
+        // while it is the source.
         updateStreamRelay();
 
         latestDetections = fetchDetections();
@@ -218,17 +244,25 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
             target = AprilTagTargeting.bestTarget(latestDetections, config);
             if (target != null) {
                 telemetry.addLine("TARGET " + describe(target));
-                telemetry.addData("range (in)",
-                        String.format(Locale.US, "%.1f", target.ftcPose.range));
-                telemetry.addData("bearing (deg)",
-                        String.format(Locale.US, "%.1f", target.ftcPose.bearing));
+                telemetry.addData(
+                        "range (in)",
+                        String.format(Locale.US, "%.1f", target.ftcPose.range)
+                );
+                telemetry.addData(
+                        "bearing (deg)",
+                        String.format(Locale.US, "%.1f", target.ftcPose.bearing)
+                );
             } else {
-                telemetry.addLine("no scorable target - "
-                        + AprilTagTargeting.noTargetReason(latestDetections, config));
+                telemetry.addLine(
+                        "no scorable target - "
+                                + AprilTagTargeting.noTargetReason(latestDetections, config)
+                );
             }
             for (AprilTagDetection d : latestDetections) {
-                telemetry.addLine((AprilTagTargeting.isScorable(d, config) ? "[ok] " : "[  ] ")
-                        + describe(d));
+                telemetry.addLine(
+                        (AprilTagTargeting.isScorable(d, config) ? "[ok] " : "[  ] ")
+                                + describe(d)
+                );
             }
         } catch (Throwable e) {
             // A telemetry failure should not end the run.
@@ -244,8 +278,8 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
     }
 
     /**
-     * The only per-loop call that touches the camera stack. Unplugging a USB webcam throws from
-     * here, so the failure is recorded and the dashboard keeps serving.
+     * The only per-loop call that touches the camera stack. Unplugging a USB webcam
+     * throws from here, so the failure is recorded and the dashboard keeps serving.
      */
     private List<AprilTagDetection> fetchDetections() {
         try {
@@ -289,7 +323,6 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
         }
     }
 
-
     @Override
     public String snapshotJson() {
         return latestState;
@@ -300,10 +333,9 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
         config.applyJson(jsonBody); // applied on the loop thread via consumeDirty()
     }
 
-
     /**
-     * Starting configuration. Tests override it to start on the Limelight source, which the
-     * dashboard cannot select before {@link #init()} has run.
+     * Starting configuration. Tests override it to start on the Limelight source,
+     * which the dashboard cannot select before {@link #init()} has run.
      */
     protected AprilTagConfig createConfig() {
         return new AprilTagConfig();
@@ -311,26 +343,25 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
 
     /**
      * Separate from {@link #init()} so a JVM test can substitute a stub: {@code
-     * easyCreateWithDefaults()} needs OpenCV's native library, which only exists on the robot.
+     * easyCreateWithDefaults()} needs OpenCV's native library, which only exists on
+     * the robot.
      */
     protected AprilTagProcessor createProcessor() {
-        return new AprilTagProcessor.Builder()
-                .setTagLibrary(perTagLibrary())
-                .setDrawAxes(false)
-                .setDrawCubeProjection(false)
-                .setDrawTagOutline(false)
-                .setDrawTagID(false)
-                .build();
+        return new AprilTagProcessor.Builder().setTagLibrary(perTagLibrary()).setDrawAxes(false).setDrawCubeProjection(
+                false
+        ).setDrawTagOutline(false).setDrawTagID(false).build();
     }
 
     /**
      * The webcam tag library with every field tag registered on its own.
      *
-     * <p>SDK 12 folds the four tags of a hive cell into one {@link AprilTagClusterDetection}, which
-     * has a pose for the cell and no corners. Registering each member as a plain tag makes the
-     * detector report them separately, so the dashboard lists four rows and the live view has
-     * corners to box. If the cluster metadata cannot be read, the stock library is used and cells
-     * are reported whole.
+     * <p>
+     * SDK 12 folds the four tags of a hive cell into one
+     * {@link AprilTagClusterDetection}, which has a pose for the cell and no
+     * corners. Registering each member as a plain tag makes the detector report
+     * them separately, so the dashboard lists four rows and the live view has
+     * corners to box. If the cluster metadata cannot be read, the stock library is
+     * used and cells are reported whole.
      */
     static AprilTagLibrary perTagLibrary() {
         AprilTagLibrary gameLibrary = AprilTagGameDatabase.getCurrentGameTagLibrary();
@@ -348,10 +379,15 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
                 for (Object member : (java.util.List<?>) list) {
                     AprilTagClusterMemberMetadata tag = (AprilTagClusterMemberMetadata) member;
                     index++;
-                    // The RED/BLUE prefix is what the alliance rule reads. The size is the real tag size, so
+                    // The RED/BLUE prefix is what the alliance rule reads. The size is the real tag
+                    // size, so
                     // ranges are correct.
-                    builder.addTag(new AprilTagMetadata(tag.id, cluster.name + " " + index,
-                            tag.tagsize, DistanceUnit.INCH));
+                    builder.addTag(
+                            new AprilTagMetadata(
+                                    tag.id, cluster.name + " " + index,
+                                    tag.tagsize, DistanceUnit.INCH
+                            )
+                    );
                 }
             }
         } catch (Throwable e) {
@@ -386,16 +422,15 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
                 builder.setCamera(BuiltinCameraDirection.BACK);
             }
         }
-        portal = builder
-                .setCameraResolution(new Size(
-                        AprilTagConfig.RES_W[config.resolution],
-                        AprilTagConfig.RES_H[config.resolution]))
-                .enableLiveView(config.liveView)
+        portal = builder.setCameraResolution(
+                        new Size(
+                                AprilTagConfig.RES_W[config.resolution],
+                                AprilTagConfig.RES_H[config.resolution]
+                        )
+                ).enableLiveView(config.liveView)
                 // The grabber goes first so it encodes the original frame, not one the AprilTag
                 // processor has already converted in place.
-                .addProcessor(frameGrabber)
-                .addProcessor(aprilTag)
-                .build();
+                .addProcessor(frameGrabber).addProcessor(aprilTag).build();
 
         lastResolution = config.resolution;
         lastCameraName = config.cameraName;
@@ -414,8 +449,10 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
             limelight.start();
             lastPipelineApplied = Integer.MIN_VALUE;
             String where = limelight.getConnectionInfo();
-            telemetry.addLine("Limelight: " + config.limelightName
-                    + (where == null || where.isEmpty() ? "" : " @ " + where));
+            telemetry.addLine(
+                    "Limelight: " + config.limelightName
+                            + (where == null || where.isEmpty() ? "" : " @ " + where)
+            );
         } catch (Exception e) {
             limelight = null;
             lastError = "limelight '" + config.limelightName + "' not found (" + e + ")";
@@ -423,7 +460,10 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
         }
     }
 
-    /** Settings the Limelight owns (poll rate for now) are pushed from the loop thread. */
+    /**
+     * Settings the Limelight owns (poll rate for now) are pushed from the loop
+     * thread.
+     */
     private void applyLimelightSettings() {
         if (limelight == null) {
             return;
@@ -435,9 +475,9 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
     }
 
     /**
-     * Re-sends the chosen pipeline when the choice changes or the camera reports a different one;
-     * a Limelight returns to its default slot after a restart. At most one send per second, and
-     * -1 leaves the camera alone.
+     * Re-sends the chosen pipeline when the choice changes or the camera reports a
+     * different one; a Limelight returns to its default slot after a restart. At
+     * most one send per second, and -1 leaves the camera alone.
      */
     private void keepLimelightPipeline() {
         int want = config.limelightPipeline;
@@ -464,9 +504,10 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
     }
 
     /**
-     * The dashboard's "push tag size" button: reads the pipeline file, rewrites only the tag size
-     * to match {@code config.tagSizeIn}, and uploads it again. Each refusal is a sentence the
-     * dashboard can show. If the file does not give a confident answer, nothing is written.
+     * The dashboard's "push tag size" button: reads the pipeline file, rewrites
+     * only the tag size to match {@code config.tagSizeIn}, and uploads it again.
+     * Each refusal is a sentence the dashboard can show. If the file does not give
+     * a confident answer, nothing is written.
      */
     protected void syncTagSizeToLimelight() {
         try {
@@ -522,9 +563,10 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
     }
 
     /**
-     * Base URL for REST calls. A host typed on the dashboard wins, for a camera renamed away from
-     * limelight.local. Otherwise it is read from the SDK's own field so REST calls reach the same
-     * host as the driver connection, falling back to {@code getConnectionInfo()} (for example
+     * Base URL for REST calls. A host typed on the dashboard wins, for a camera
+     * renamed away from limelight.local. Otherwise it is read from the SDK's own
+     * field so REST calls reach the same host as the driver connection, falling
+     * back to {@code getConnectionInfo()} (for example
      * {@code "usbnic0:172.29.1.1"}) if reflection is denied.
      */
     protected String llRestBase() {
@@ -589,8 +631,8 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
     }
 
     /**
-     * Teardown and setup both happen on the loop thread, as with the webcam's portal rebuild, so
-     * the two sources never run at the same time.
+     * Teardown and setup both happen on the loop thread, as with the webcam's
+     * portal rebuild, so the two sources never run at the same time.
      */
     private void switchSource() {
         String from = lastCameraMode;
@@ -655,8 +697,12 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
 
     private void applyToVision() {
         if (aprilTag != null) {
-            aprilTag.setDecimation(Math.max(AprilTagConfig.DECIMATION_MIN,
-                    Math.min(AprilTagConfig.DECIMATION_MAX, config.decimation)));
+            aprilTag.setDecimation(
+                    Math.max(
+                            AprilTagConfig.DECIMATION_MIN,
+                            Math.min(AprilTagConfig.DECIMATION_MAX, config.decimation)
+                    )
+            );
             try {
                 AprilTagProcessor.PoseSolver solver = AprilTagProcessor.PoseSolver.valueOf(config.poseSolver);
                 if (solver == AprilTagProcessor.PoseSolver.APRILTAG_BUILTIN) {
@@ -719,8 +765,10 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
                 exposure.setMode(ExposureControl.Mode.Manual);
                 long minUs = exposure.getMinExposure(TimeUnit.MICROSECONDS);
                 long maxUs = exposure.getMaxExposure(TimeUnit.MICROSECONDS);
-                exposure.setExposure(Math.max(minUs, Math.min(maxUs, config.exposureUs)),
-                        TimeUnit.MICROSECONDS);
+                exposure.setExposure(
+                        Math.max(minUs, Math.min(maxUs, config.exposureUs)),
+                        TimeUnit.MICROSECONDS
+                );
             }
         }
         lastExposureApplied = config.exposureUs;
@@ -741,7 +789,6 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
         }
     }
 
-
     private String limelightIp() {
         if (limelight == null) {
             return null;
@@ -754,8 +801,8 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
     }
 
     /**
-     * Read from the result the loop already fetched; {@code getStatus()} would be an extra HTTP
-     * call.
+     * Read from the result the loop already fetched; {@code getStatus()} would be
+     * an extra HTTP call.
      */
     private String llPipeText() {
         LLResult r = lastLLResult;
@@ -771,8 +818,9 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
     }
 
     /**
-     * The Limelight's MJPEG feed on port 5802, which has no pipeline overlay. Derived from the REST
-     * address, so a host typed on the dashboard moves the video with it. Empty when there is none.
+     * The Limelight's MJPEG feed on port 5802, which has no pipeline overlay.
+     * Derived from the REST address, so a host typed on the dashboard moves the
+     * video with it. Empty when there is none.
      */
     protected String llStreamUrl() {
         String rest = llRestBase(); // http://<host>:5807
@@ -788,8 +836,8 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
     }
 
     /**
-     * Webcam frames are published by {@link MjpegFrameGrabber}. The Limelight's feed is relayed by
-     * the server, opened once and only while a page is watching.
+     * Webcam frames are published by {@link MjpegFrameGrabber}. The Limelight's
+     * feed is relayed by the server, opened once and only while a page is watching.
      */
     private void updateStreamRelay() {
         if (server == null) {
@@ -811,11 +859,13 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
         AprilTagConfig.field(sb, "llSync", llSync).append(',');
         AprilTagConfig.field(sb, "llPipe", llPipeText()).append(',');
         AprilTagConfig.field(sb, "error", lastError).append(',');
-        // Same origin as the page, so the stream works over wifi and through adb reverse.
+        // Same origin as the page, so the stream works over wifi and through adb
+        // reverse.
         AprilTagConfig.field(sb, "streamUrl", streamUrl()).append(',');
 
         // Live camera control ranges, so the dashboard sliders can adapt to the webcam.
-        // Probed once when streaming starts, to avoid querying the USB camera on every frame.
+        // Probed once when streaming starts, to avoid querying the USB camera on every
+        // frame.
         if (!cameraControlsProbed && portal != null
                 && portal.getCameraState() == VisionPortal.CameraState.STREAMING) {
             try {
@@ -853,7 +903,8 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
                 targetWhy = AprilTagTargeting.noTargetReason(latestDetections, config);
             }
         } catch (Throwable e) {
-            // Targeting depends on SDK detection classes. Keep serving the page if they are missing.
+            // Targeting depends on SDK detection classes. Keep serving the page if they are
+            // missing.
             lastError = describeFailure("targeting", e);
             target = null;
             targetWhy = "targeting failed - " + e;
@@ -867,8 +918,10 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
         }
         AprilTagConfig.field(sb, "targetWhy", targetWhy).append(',');
 
-        // Hive cell tip check (see AprilTagConfig.isTipped). Uses the nearest cell whether or not
-        // it is scorable: a tipped cell is one whose tags are not scorable, so limiting this to
+        // Hive cell tip check (see AprilTagConfig.isTipped). Uses the nearest cell
+        // whether or not
+        // it is scorable: a tipped cell is one whose tags are not scorable, so limiting
+        // this to
         // scorable targets would hide the case it exists to report.
         AprilTagDetection nearest = null;
         for (AprilTagDetection d : latestDetections) {
@@ -878,8 +931,10 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
             }
         }
         double hivePitch = nearest == null ? Double.NaN : nearest.ftcPose.pitch;
-        boolean isTipped = AprilTagConfig.isTipped(hivePitch, config.hiveBaselinePitchDeg,
-                config.hiveTippedThresholdDeg);
+        boolean isTipped = AprilTagConfig.isTipped(
+                hivePitch, config.hiveBaselinePitchDeg,
+                config.hiveTippedThresholdDeg
+        );
         sb.append("\"hive\":{");
         AprilTagConfig.field(sb, "isTipped", isTipped).append(',');
         AprilTagConfig.field(sb, "pitch", hivePitch, 1).append(',');
@@ -913,8 +968,8 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
     }
 
     /**
-     * A tag that cannot be described (a class missing from the running SDK, say) still gets a
-     * valid row, because a broken array would take the page down.
+     * A tag that cannot be described (a class missing from the running SDK, say)
+     * still gets a valid row, because a broken array would take the page down.
      */
     private void appendDetection(StringBuilder sb, AprilTagDetection d) {
         StringBuilder one = new StringBuilder(256);
@@ -923,11 +978,11 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
             sb.append(one);
         } catch (Throwable e) {
             lastError = describeFailure("detection", e);
-            sb.append("{\"kind\":\"single\",\"name\":null,\"id\":-1,\"meta\":false,")
-                    .append("\"scorable\":false,\"percent\":0,\"margin\":0,\"hamming\":0,")
-                    .append("\"hasPose\":false,\"range\":null,\"bearing\":null,\"elevation\":null,")
-                    .append("\"x\":null,\"y\":null,\"z\":null,\"pitch\":null,\"roll\":null,")
-                    .append("\"yaw\":null}");
+            sb.append("{\"kind\":\"single\",\"name\":null,\"id\":-1,\"meta\":false,").append(
+                    "\"scorable\":false,\"percent\":0,\"margin\":0,\"hamming\":0,"
+            ).append("\"hasPose\":false,\"range\":null,\"bearing\":null,\"elevation\":null,").append(
+                    "\"x\":null,\"y\":null,\"z\":null,\"pitch\":null,\"roll\":null,"
+            ).append("\"yaw\":null}");
         }
     }
 
@@ -956,7 +1011,7 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
         }
 
         sb.append('{');
-        AprilTagConfig.field(sb, "kind", cluster ? "cluster" : "single").append(',');
+        AprilTagConfig.field(sb, "kind", cluster ? true : false).append(',');
         if (name == null) {
             sb.append("\"name\":null,");
         } else {
@@ -968,8 +1023,10 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
         AprilTagConfig.field(sb, "percent", (double) percent).append(',');
         AprilTagConfig.field(sb, "margin", (double) margin, 1).append(',');
         AprilTagConfig.field(sb, "hamming", (double) hamming).append(',');
-        // A detection can have no solved pose (no solver, a failed solve, or a tag the SDK could not
-        // localise). Sending nulls keeps the tag on the dashboard instead of throwing from the
+        // A detection can have no solved pose (no solver, a failed solve, or a tag the
+        // SDK could not
+        // localise). Sending nulls keeps the tag on the dashboard instead of throwing
+        // from the
         // state builder.
         AprilTagConfig.field(sb, "hasPose", d.ftcPose != null).append(',');
         AprilTagConfig.field(sb, "range", d.ftcPose == null ? Double.NaN : d.ftcPose.range, 1).append(',');
@@ -987,18 +1044,22 @@ public class AprilTagDashboardOpMode extends OpMode implements AprilTagDashboard
     private static String describe(AprilTagDetection d) {
         if (d instanceof AprilTagClusterDetection) {
             AprilTagClusterDetection c = (AprilTagClusterDetection) d;
-            return String.format(Locale.US, "cluster %s  %d%% visible  roll %.0f deg  range %.1f in",
+            return String.format(
+                    Locale.US, "cluster %s  %d%% visible  roll %.0f deg  range %.1f in",
                     c.metadata == null ? "?" : c.metadata.name,
                     c.percentClusterFound,
                     c.ftcPose == null ? Double.NaN : c.ftcPose.roll,
-                    c.ftcPose == null ? Double.NaN : c.ftcPose.range);
+                    c.ftcPose == null ? Double.NaN : c.ftcPose.range
+            );
         }
         if (d instanceof AprilTagSingleDetection) {
             AprilTagSingleDetection s = (AprilTagSingleDetection) d;
-            return String.format(Locale.US, "single ID %d (%s)  margin %.0f  range %.1f in",
+            return String.format(
+                    Locale.US, "single ID %d (%s)  margin %.0f  range %.1f in",
                     s.id, s.metadata == null ? "no metadata" : s.metadata.name,
                     s.decisionMargin,
-                    s.ftcPose == null ? Double.NaN : s.ftcPose.range);
+                    s.ftcPose == null ? Double.NaN : s.ftcPose.range
+            );
         }
         return "unknown detection type";
     }
