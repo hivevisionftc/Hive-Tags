@@ -94,6 +94,30 @@ class LimelightBridgeTest {
     }
 
     @Test
+    void flipUpsideDownMirrorsAnglesAndShiftsRollBy180() {
+        // Same geometry as aFiducialBecomesAnSdkDetectionWithTheGeometryIntact, with
+        // the camera turned 180 degrees: bearing/elevation change sign, skew 0
+        // becomes roll 180, and range (a length) does not move.
+        AprilTagConfig config = new AprilTagConfig();
+        config.flipUpsideDown = true;
+
+        AprilTagSingleDetection left =
+                (AprilTagSingleDetection) LimelightBridge.toDetections(
+                        polled(twoTags()).getLatestResult(), config).get(0);
+
+        assertEquals(64.815, left.ftcPose.range, 0.3, "range is unchanged by the flip");
+        assertEquals(8.88, left.ftcPose.bearing, 0.75, "bearing mirrors: -tx becomes +tx");
+        assertEquals(3.58, left.ftcPose.elevation, 0.75, "elevation mirrors too");
+        assertEquals(3.58, left.ftcPose.pitch, 0.75, "pitch mirrors with elevation");
+        assertEquals(8.88, left.ftcPose.yaw, 0.75, "yaw mirrors with bearing");
+        assertEquals(180.0, left.ftcPose.roll, 1e-9,
+                "an upright-in-image tag is upside down to a flipped camera");
+        assertEquals(180.0, LimelightBridge.wrap180(540.0), 1e-9, "wrap handles full turns");
+        assertEquals(0.0, LimelightBridge.wrap180(360.0), 1e-9,
+                "skew 180 on a flipped camera corrects to upright roll 0");
+    }
+
+    @Test
     void theBridgeSatisfiesTheTargetingRulesEndToEnd() {
         AprilTagConfig config = new AprilTagConfig();
         config.applyJson("{\"alliance\":\"RED\","

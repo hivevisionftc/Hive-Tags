@@ -139,6 +139,10 @@ class AprilTagDashboardServerTest {
         assertTrue(html.contains("data:image/png;base64,"),
                 "the Hive Vision logo is embedded, so the robot needs no second request");
         assertTrue(html.contains("id=\"dets\""), "the detections table is on the page");
+        assertTrue(html.contains("id=\"flipUpsideDown\""),
+                "the upside-down camera toggle is on the page");
+        assertTrue(!html.contains("showUnscorable"),
+                "every tag in view is listed now, so the old hide-unscorable filter is gone");
         assertTrue(html.contains("id=\"tagSizeIn\""), "the tunable tag-size slider is present");
         assertTrue(html.contains("id=\"fovDeg\""), "the tunable FOV slider is present");
         assertTrue(html.contains("honeycomb-canvas") || html.contains("initHoneycomb"),
@@ -184,6 +188,15 @@ class AprilTagDashboardServerTest {
                 "the detector box as a whole, so Limelight mode leaves no empty heading behind");
         assertTrue(html.contains("id=\"resolution\""),
                 "the webcam controls remain, for the webcam source");
+        assertTrue(html.contains("1280 x 800"), "the Arducam native resolution is offered");
+        assertTrue(html.contains("id=\"streamFormat\"") && html.contains("MJPEG"),
+                "the stream-format choice that fixes the Arducam black screen");
+        assertTrue(html.contains("id=\"focusMode\"") && html.contains("id=\"focusLength\""),
+                "the autofocus controls the dashboard used to lack entirely");
+        assertTrue(html.contains("id=\"camCtlStatus\""),
+                "the line that reports what the camera actually accepted");
+        assertTrue(html.contains("id=\"resDev\""),
+                "the chip showing the resolution/format actually streaming");
     }
 
     @Test

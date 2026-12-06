@@ -157,9 +157,7 @@ public class DesktopSimMain {
                 nearest = d;
             }
 
-            if (!scorable && !config.showUnscorable) {
-                continue;
-            }
+            // Every detection is shown, scorable or not, matching the robot page.
             shown.put(d);
             if (scorable && rangeNow < bestRange) {
                 bestRange = rangeNow;
@@ -284,19 +282,19 @@ public class DesktopSimMain {
         double t = System.currentTimeMillis() / 1000.0;
         JSONArray a = new JSONArray();
 
-        a.put(cluster("RED AUDIENCE", 100,
+        a.put(cluster("RED AUDIENCE", 34, 100,
                 -20 + 35 * Math.sin(t / 4.0),           // bearing sweeps left/right
                 30 + 12 * Math.sin(t / 6.0),           // range breathes
                 8 * Math.sin(t / 5.0),                 // elevation drifts
                 12 * Math.sin(t / 3.0)));              // roll stays upright -> scorable
 
-        a.put(cluster("RED SCORING", 50,
+        a.put(cluster("RED SCORING", 30, 50,
                 35 + 10 * Math.sin(t / 7.0),
                 55 + 15 * Math.cos(t / 5.0),
                 -12 + 6 * Math.cos(t / 4.0),
                 155 + 8 * Math.sin(t / 8.0)));         // upside down -> unscorable
 
-        a.put(cluster("BLUE AUDIENCE", 100,
+        a.put(cluster("BLUE AUDIENCE", 38, 100,
                 -40 + 8 * Math.sin(t / 5.5),
                 42 + 10 * Math.cos(t / 6.5),
                 5 * Math.sin(t / 4.5),
@@ -307,6 +305,7 @@ public class DesktopSimMain {
             single.put("kind", "single");
             single.put("name", JSONObject.NULL);
             single.put("id", 4);
+            single.put("ids", new JSONArray().put(4));
             single.put("meta", false);
             single.put("percent", 100);
             single.put("margin", 70 + 25 * Math.sin(t));
@@ -318,12 +317,18 @@ public class DesktopSimMain {
         return a;
     }
 
-    private static JSONObject cluster(String name, int percent, double bearingDeg,
+    private static JSONObject cluster(String name, int firstId, int percent, double bearingDeg,
                                       double rangeIn, double elevDeg, double rollDeg) {
         JSONObject d = new JSONObject();
         d.put("kind", "cluster");
         d.put("name", name);
         d.put("id", -1);
+        // The four member tags of a hive cell, as the real detector would report.
+        JSONArray ids = new JSONArray();
+        for (int i = 0; i < 4; i++) {
+            ids.put(firstId + i);
+        }
+        d.put("ids", ids);
         d.put("meta", true);
         d.put("percent", percent);
         d.put("margin", 100);

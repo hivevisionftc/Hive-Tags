@@ -3,7 +3,7 @@
 | Group | What it controls |
 |---|---|
 | source | Switches between the USB webcam and the Limelight while the OpMode runs |
-| camera | Live view, webcam resolution, exposure, gain, camera name, Driver Station live view |
+| camera | Live view, webcam resolution (640x480 to 1280x800), stream format (AUTO retries MJPEG/YUY2 until the camera streams - required for Arducam global-shutter cameras), exposure, gain, autofocus (continuous/auto/manual; fixed-focus lenses say so in the status line), camera name, Driver Station live view, flip upside down for a camera mounted rotated 180 degrees |
 | detector | Webcam decimation and pose solver. Hidden in Limelight mode, where the camera runs its own pipeline |
 | targeting | Alliance, roll limit, minimum cluster percent, minimum decision margin |
 | Limelight | Device name, host, poll rate, pipeline to hold the camera on (or leave it as set on the camera), active pipeline, link to the camera's page on port 5801, push tag size |
@@ -15,10 +15,14 @@ The page polls ten times a second. The bar at the top shows the number of tags i
 
 A cluster is scorable when both conditions hold:
 
-1. **Alliance.** The cluster name starts with `R` or `B` and matches the alliance you selected. Set the alliance to `ANY` to accept both.
+1. **Alliance.** The cluster name starts with `R` or `B` and matches the alliance you selected. It defaults to `ANY` (accept both) for tuning; set `RED` or `BLUE` for a match.
 2. **Roll.** The cluster's roll is within the roll limit (default 90 degrees). Outside it, the cell is upside down and not scorable.
 
 Two more filters are off by default: a minimum share of a cluster's tags that must be visible, and a minimum decision margin for a single tag. When nothing is scorable, the target card names the closest tag and the rule that rejected it.
+
+The detections table always lists every tag in view — scorable or not — with its AprilTag id (all four member ids for a hive cell) and a `scorable` badge on the rows that pass the rules. Nothing is hidden by the targeting settings.
+
+If the camera is mounted upside down, every tag reads about 180 degrees of roll and nothing is scorable. Turn on **flip upside down**: webcam frames are rotated back before detection (the live view flips too), and Limelight readings get the equivalent correction.
 
 ## Hive cell tip check
 

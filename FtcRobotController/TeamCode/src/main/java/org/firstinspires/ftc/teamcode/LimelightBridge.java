@@ -32,6 +32,12 @@ import java.util.Locale;
  *       what the |roll| rule gates on.</li>
  *   <li><b>clusters</b>: fiducials arrive one by one, so there is no cluster object and
  *       {@code minClusterPercent} has nothing to act on.</li>
+ *   <li><b>upside-down camera</b>: the Limelight detects on its own processor, so its
+ *       frames cannot be rotated the way the webcam's can. With
+ *       {@code config.flipUpsideDown} on, the equivalent correction is applied to the
+ *       numbers instead: bearing and elevation change sign, camera-space x/y change
+ *       sign, and roll shifts by 180 degrees. The relayed live-view video still comes
+ *       from the camera as-is; flip it in the Limelight UI if you want it upright.</li>
  * </ul>
  */
 public final class LimelightBridge {
@@ -74,6 +80,17 @@ public final class LimelightBridge {
         double[] pos = cameraSpaceInches(f);
         double bearing = f.getTargetXDegrees();
         double elevation = f.getTargetYDegrees();
+        double roll = f.getSkew();
+        if (config.flipUpsideDown) {
+            // Camera turned 180 degrees about its lens axis: left/right and
+            // up/down in the image swap, and so do the signs of everything
+            // measured from them. Range (a length) is unchanged.
+            bearing = -bearing;
+            elevation = -elevation;
+            roll = wrap180(roll + 180.0);
+            pos[0] = -pos[0];
+            pos[1] = -pos[1];
+        }
         double range = Math.sqrt(pos[0] * pos[0] + pos[1] * pos[1] + pos[2] * pos[2]);
         if (range == 0.0) {
             // No t6t_cs in the payload: fall back to the angle pair so range gating still has a
@@ -83,7 +100,7 @@ public final class LimelightBridge {
 
         AprilTagPoseFtc pose = new AprilTagPoseFtc(
                 pos[0], pos[1], pos[2],
-                bearing, elevation, f.getSkew(),
+                bearing, elevation, roll,
                 range, bearing, elevation);
 
         Point centre = new Point(f.getTargetXPixels(), f.getTargetYPixels());
@@ -93,6 +110,17 @@ public final class LimelightBridge {
         return new AprilTagSingleDetection(id, 0, MARGIN_NOT_REPORTED,
                 centre, corners(f, centre), metadata, pose, null, null,
                 acqNanos, DistanceUnit.INCH);
+    }
+
+    /** Wraps an angle to [-180, 180], so a flipped roll of 180 reads as upright 0. */
+    static double wrap180(double deg) {
+        double r = deg % 360.0;
+        if (r > 180.0) {
+            r -= 360.0;
+        } else if (r < -180.0) {
+            r += 360.0;
+        }
+        return r;
     }
 
     static double[] cameraSpaceInches(FiducialResult f) {

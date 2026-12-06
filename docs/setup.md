@@ -15,7 +15,7 @@
 git clone https://github.com/hivevisionftc/Hive-Tags.git
 ```
 
-**Add it to an existing robot project.** Copy these seven files from `FtcRobotController/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/` into your own `TeamCode` package. They depend only on the FTC SDK.
+**Add it to an existing robot project.** Copy these eight files from `FtcRobotController/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/` into your own `TeamCode` package. They depend only on the FTC SDK, and they must all stay in the same package as each other.
 
 | File | Purpose |
 |---|---|
@@ -26,6 +26,7 @@ git clone https://github.com/hivevisionftc/Hive-Tags.git
 | `AprilTagTargeting.java` | Alliance, roll and cluster rules |
 | `LimelightBridge.java` | Limelight results to SDK detections, and the tag size patcher |
 | `MjpegFrameGrabber.java` | Encodes webcam frames for the live view |
+| `UpsideDownFlipProcessor.java` | Rotates frames 180 degrees for an upside-down camera |
 
 The repository also contains `BallBlobPipeline.java`, `BallBlob.java` and `BallColor.java`, a colour-blob ball detector written as a `VisionProcessor`. The dashboard does not use it.
 
@@ -49,7 +50,11 @@ The live view shows the Limelight's own video. The OpMode relays the camera's MJ
 1. Plug the webcam into the Control Hub and name it `Webcam 1` in the Driver Station configuration.
 2. Run the **AprilTag Dashboard** OpMode with **source** set to `WEBCAM`.
 
-If the camera has a different name, type it in the **camera name** box and the stream rebuilds. Each detected tag is boxed and labelled with its id and range on the live view.
+Stream format defaults to `AUTO`: MJPEG is tried first, then YUY2, then other resolutions, because no single combination works on every webcam - Arducam global-shutter cameras (OV9281) have no 640x480 YUY2 stream at all, which used to be a silent black screen. If a portal never streams, the OpMode rebuilds it with the next combination and says so on the error card; the `res` chip at the top shows the resolution/format that actually worked. Autofocus defaults to continuous; fixed-focus lenses report "not supported" in the camera-controls status line and must be focused with the lens ring.
+
+If the camera has a different name, type it in the **camera name** box and the stream rebuilds. If the name matches no webcam in the RC config but exactly one webcam is configured, that webcam is opened anyway and the dashboard's **device** chip shows which one it was — fix the name so the chip and the box agree. Each detected tag is boxed and labelled with its id and range on the live view.
+
+If the camera is mounted upside down, turn on **flip upside down** on the dashboard. Frames are rotated 180 degrees before detection, so tags read upright, roll is near zero, and the live view is the right way up. The same toggle corrects Limelight readings.
 
 To check a webcam before using the dashboard, run **AprilTag Telemetry (Webcam)**. It prints detections to the Driver Station and nothing else.
 
